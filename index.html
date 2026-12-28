@@ -160,9 +160,11 @@
       transform: translateY(10px) scale(0.97);
       transition: opacity 0.9s ease, transform 0.6s ease, box-shadow 0.3s ease;
       pointer-events: none;
+      visibility: hidden;
     }
 
     #cta-btn.visible {
+      visibility: visible;
       opacity: 1;
       transform: translateY(0) scale(1);
       pointer-events: auto;
@@ -240,6 +242,20 @@
       white-space: nowrap;
     }
 
+    #top-shade {
+      position: fixed;
+      inset: 0 0 auto;
+      height: 230px;
+      z-index: 2;
+      pointer-events: none;
+      background: linear-gradient(rgba(6,1,4,0.92) 35%, transparent);
+    }
+
+    @media (max-width: 600px) {
+      #hud { top: 48px; }
+      #bottom-bar { left: 16px; right: 16px; }
+    }
+
     #fallback-error {
       position: fixed;
       inset: 0;
@@ -258,6 +274,7 @@
 <body>
   <div id="bg-glow"></div>
   <canvas id="scene"></canvas>
+  <div id="top-shade"></div>
 
   <div id="top-label">i_love_you_globe — Three.js</div>
 
@@ -301,6 +318,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 
   <script>
@@ -411,17 +429,13 @@
         { text: "Aku cinta kamu", zone: 2, latin: true },
         { text: "Saya cinta padamu", zone: 2, latin: true },
         { text: "Mahal kita", zone: 2, latin: true },
-        { text: "ម៉ាកស្រឡាញ់អ្នក", zone: 2, latin: false },
+        { text: "ខ្ញុំស្រឡាញ់អ្នក", zone: 2, latin: false },
         { text: "ຂ້ອຍຮັກເຈົ້າ", zone: 2, latin: false },
         { text: "မင်းကိုချစ်တယ်", zone: 2, latin: false },
         { text: "مەن سىزنى ياخشى كۆرىمەن", zone: 2, latin: false },
         { text: "ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད", zone: 2, latin: false },
         { text: "Men seni sevaman", zone: 2, latin: true }
       ];
-
-      // Override typo safety for Khmer entry cleanly
-      const khmerEntry = LANGUAGES.find(l => l.text === "ម៉ាកស្រឡាញ់អ្នក");
-      if (khmerEntry) khmerEntry.text = "ខ្ញុំស្រឡាញ់អ្នក";
 
       const PALETTE = [
         "#ff9ec4", "#f57ead", "#d9699e", "#ffd4e5",
@@ -1148,8 +1162,8 @@
         userRotY += dragVelY;
         userRotX = Math.max(-0.9, Math.min(0.9, userRotX + dragVelX));
       });
-      window.addEventListener('pointerup', () => {
-        isDragging = false;
+      ['pointerup', 'pointercancel'].forEach((type) => {
+        window.addEventListener(type, () => { isDragging = false; });
       });
 
       // ──────────────────────────────────────────────────────────────
@@ -1263,24 +1277,20 @@
         }
 
         // Camera & curved text fly-in choreography
-        if (t < 8.4) {
-          const camZ = THREE.MathUtils.lerp(baseZ, 3.8, zoomInP);
-          camera.position.set(0, 0, camZ);
-          camera.lookAt(0, 0, 0);
-        } else {
-          // Gentle aerial glide above the curving horizon of phrases
-          const ft = t - 8.4;
-          camera.position.set(
-            Math.sin(ft * 0.35) * 0.55,
-            1.38 + Math.cos(ft * 0.28) * 0.09,
-            3.75 + Math.sin(ft * 0.22) * 0.14
-          );
-          camera.lookAt(
-            Math.sin(ft * 0.24) * 0.35,
-            -0.25,
-            -3.4
-          );
-        }
+        // Blend smoothly from the globe zoom into the aerial glide (no jump cut)
+        const mix = easeInOutCubic(clamp01((t - 7.6) / 1.6));
+        const ft = Math.max(0, t - 8.4);
+        const lerp = THREE.MathUtils.lerp;
+        camera.position.set(
+          lerp(0, Math.sin(ft * 0.35) * 0.55, mix),
+          lerp(0, 1.38 + Math.cos(ft * 0.28) * 0.09, mix),
+          lerp(lerp(baseZ, 3.8, zoomInP), 3.75 + Math.sin(ft * 0.22) * 0.14, mix)
+        );
+        camera.lookAt(
+          lerp(0, Math.sin(ft * 0.24) * 0.35, mix),
+          lerp(0, -0.25, mix),
+          lerp(0, -3.4, mix)
+        );
 
         // 3 regional fly-in sweeps (8.0 -> 19.6)
         const flyOverall = clamp01((t - 7.7) / 0.9) * (1.0 - easeInOutCubic(clamp01((t - 18.8) / 1.1)));
@@ -1349,8 +1359,12 @@
 
       // Wait briefly for Google Fonts so canvas typography looks razor-sharp
       async function boot() {
-        const fontPromise = (document.fonts && document.fonts.ready)
-          ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1100))])
+        // Canvas text does not trigger font loading, so request the exact face
+        const fontPromise = document.fonts
+          ? Promise.race([
+              document.fonts.load('italic 600 44px "Cormorant Garamond"').catch(() => {}),
+              new Promise(r => setTimeout(r, 2500))
+            ])
           : Promise.resolve();
 
         const [maskCanvas] = await Promise.all([createLandMask(), fontPromise]);
