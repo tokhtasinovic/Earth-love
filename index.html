@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>i_love_you_globe — Three.js</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,500;1,600;1,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600;1,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     * {
       box-sizing: border-box;
@@ -19,23 +19,104 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #060104;
+      background: #030103;
       color: #f7dce8;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       user-select: none;
     }
 
+    /* Full 3-part layout matching the video (zero overlap at any viewport size) */
+    #app {
+      width: 100%;
+      max-width: 640px;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      background: #030103;
+    }
+
+    /* ── 1. TOP PREVIEW WINDOW (macOS-style chrome + WebGL stage) ── */
+    #win {
+      flex: 1 1 56%;
+      min-height: 250px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      background: #060104;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    #titlebar {
+      flex: 0 0 28px;
+      display: grid;
+      grid-template-columns: 62px 1fr 78px;
+      align-items: center;
+      padding: 0 12px;
+      background: rgba(14, 7, 11, 0.96);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      z-index: 15;
+    }
+
+    #traffic-lights {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      opacity: 0.86;
+    }
+    .dot.red { background: #ff5f57; }
+    .dot.yellow { background: #febc2e; }
+    .dot.green { background: #28c840; }
+
+    #top-label {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: rgba(247, 220, 232, 0.62);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #top-host {
+      text-align: right;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9.5px;
+      color: rgba(247, 220, 232, 0.34);
+      white-space: nowrap;
+    }
+
+    #stage {
+      flex: 1 1 auto;
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+    }
+
     #bg-glow {
-      position: fixed;
+      position: absolute;
       inset: 0;
       pointer-events: none;
       background:
-        radial-gradient(circle at 50% 48%, rgba(168, 48, 102, 0.22) 0%, rgba(72, 14, 42, 0.14) 38%, rgba(8, 1, 5, 0.96) 76%, #050003 100%);
+        radial-gradient(circle at 50% 52%, rgba(164, 42, 98, 0.24) 0%, rgba(68, 12, 38, 0.14) 40%, rgba(8, 1, 5, 0.94) 76%, #050003 100%);
       z-index: 0;
     }
 
     canvas#scene {
-      position: fixed;
+      position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
@@ -48,79 +129,76 @@
       cursor: grabbing;
     }
 
-    /* Minimal window header */
-    #top-label {
-      position: fixed;
-      top: 16px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      font-size: 12px;
-      letter-spacing: 0.04em;
-      color: rgba(247, 220, 232, 0.45);
+    /* Subtle top edge fade so HUD stays crisp without darkening the globe */
+    #top-shade {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 108px;
+      z-index: 3;
       pointer-events: none;
-      white-space: nowrap;
+      background: linear-gradient(180deg, rgba(6, 1, 4, 0.62) 0%, rgba(6, 1, 4, 0.22) 55%, transparent 100%);
     }
 
-    /* Top-left counters */
+    /* Top-left counters (matching video bold tabular sans-serif) */
     #hud {
-      position: fixed;
-      top: clamp(22px, 5vw, 48px);
-      left: clamp(20px, 5vw, 52px);
+      position: absolute;
+      top: clamp(14px, 3vw, 22px);
+      left: clamp(14px, 3.2vw, 24px);
       z-index: 10;
       pointer-events: none;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 10px;
     }
 
     .stat-label {
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      color: rgba(235, 198, 214, 0.56);
-      margin-bottom: 2px;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: rgba(235, 198, 214, 0.62);
+      margin-bottom: 1px;
       text-transform: lowercase;
     }
 
     .stat-value {
       display: flex;
       align-items: baseline;
-      gap: 7px;
-      font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-      font-style: italic;
-      font-weight: 500;
-      line-height: 0.95;
+      gap: 5px;
+      line-height: 1.0;
     }
 
     .stat-num {
-      font-size: clamp(32px, 5.2vw, 46px);
-      color: #fae6ef;
-      text-shadow: 0 0 22px rgba(255, 120, 178, 0.35);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 700;
+      font-size: clamp(22px, 5vw, 31px);
+      letter-spacing: -0.02em;
+      color: #fff6fa;
+      text-shadow: 0 0 18px rgba(255, 108, 172, 0.36);
       font-variant-numeric: tabular-nums;
     }
 
     .stat-total {
-      font-size: clamp(14px, 2vw, 17px);
-      color: rgba(226, 175, 198, 0.48);
-      font-style: normal;
       font-family: 'Inter', system-ui, sans-serif;
+      font-size: clamp(11px, 2.2vw, 13px);
+      font-weight: 400;
+      color: rgba(230, 185, 206, 0.5);
+      font-variant-numeric: tabular-nums;
     }
 
-    /* Quote overlay */
+    /* Quote overlay (clean centered-lower composition matching video 00:20–00:24) */
     #quote-overlay {
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 9;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-end;
       text-align: center;
-      padding: 24px;
+      padding: 20px 18px clamp(58px, 14%, 86px);
       pointer-events: none;
       opacity: 0;
-      transform: translateY(12px);
-      transition: opacity 1.1s ease, transform 1.1s ease;
+      transform: translateY(10px);
+      transition: opacity 1.05s ease, transform 1.05s ease;
     }
 
     #quote-overlay.visible {
@@ -130,37 +208,41 @@
 
     .quote-text {
       font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-      font-size: clamp(24px, 4.4vw, 40px);
-      font-weight: 400;
-      line-height: 1.38;
+      font-size: clamp(18px, 4.1vw, 26px);
+      font-style: italic;
+      font-weight: 500;
+      line-height: 1.32;
       letter-spacing: 0.01em;
-      color: #f9e8f0;
+      color: #fdf1f6;
       text-shadow:
-        0 0 28px rgba(255, 115, 175, 0.42),
-        0 2px 14px rgba(0, 0, 0, 0.85);
-      max-width: 680px;
+        0 0 24px rgba(255, 105, 170, 0.48),
+        0 2px 12px rgba(0, 0, 0, 0.9);
+      max-width: 480px;
     }
 
     #cta-btn {
-      margin-top: 28px;
-      padding: 12px 26px;
+      margin-top: 18px;
+      padding: 10px 22px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 165, 204, 0.55);
-      background: linear-gradient(135deg, rgba(232, 72, 134, 0.92), rgba(182, 46, 102, 0.92));
-      color: #fff5f9;
+      border: 1px solid rgba(255, 182, 214, 0.55);
+      background: linear-gradient(135deg, #f34e8c 0%, #d42f70 100%);
+      color: #fff7fa;
       font-family: 'Inter', system-ui, sans-serif;
-      font-size: clamp(13px, 2vw, 15px);
-      font-weight: 500;
-      letter-spacing: 0.02em;
+      font-size: clamp(12.5px, 2.8vw, 14px);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       cursor: pointer;
       box-shadow:
-        0 0 28px rgba(240, 82, 148, 0.45),
-        0 0 60px rgba(220, 62, 128, 0.2);
+        0 0 26px rgba(240, 74, 142, 0.52),
+        0 0 54px rgba(212, 47, 112, 0.25);
       opacity: 0;
-      transform: translateY(10px) scale(0.97);
-      transition: opacity 0.9s ease, transform 0.6s ease, box-shadow 0.3s ease;
-      pointer-events: none;
       visibility: hidden;
+      transform: translateY(8px) scale(0.96);
+      transition: opacity 0.8s ease, transform 0.55s ease, box-shadow 0.25s ease, visibility 0s linear 0.8s;
+      pointer-events: none;
     }
 
     #cta-btn.visible {
@@ -168,35 +250,43 @@
       opacity: 1;
       transform: translateY(0) scale(1);
       pointer-events: auto;
+      transition: opacity 0.8s ease, transform 0.55s ease, box-shadow 0.25s ease, visibility 0s;
     }
 
     #cta-btn:hover {
       box-shadow:
-        0 0 36px rgba(255, 108, 170, 0.65),
-        0 0 70px rgba(230, 72, 138, 0.32);
+        0 0 34px rgba(255, 102, 166, 0.72),
+        0 0 64px rgba(232, 62, 134, 0.36);
       transform: translateY(-1px) scale(1.02);
     }
 
-    /* Bottom navigation bar */
+    .cta-heart {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 6px rgba(255, 210, 226, 0.7));
+    }
+
+    /* Bottom navigation bar inside window */
     #bottom-bar {
-      position: fixed;
-      bottom: clamp(16px, 3.5vw, 32px);
-      left: clamp(20px, 5vw, 52px);
-      right: clamp(20px, 5vw, 52px);
-      z-index: 10;
+      position: absolute;
+      bottom: 10px;
+      left: clamp(12px, 3vw, 20px);
+      right: clamp(12px, 3vw, 20px);
+      z-index: 12;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      font-size: 11px;
-      letter-spacing: 0.04em;
+      gap: 10px;
+      font-size: 10px;
+      letter-spacing: 0.03em;
     }
 
     #phases {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: clamp(10px, 2.2vw, 22px);
+      gap: clamp(10px, 2.4vw, 18px);
     }
 
     .phase-btn {
@@ -204,14 +294,14 @@
       border: none;
       color: rgba(230, 185, 206, 0.42);
       font-family: inherit;
-      font-size: 11px;
-      letter-spacing: 0.04em;
+      font-size: 10px;
+      letter-spacing: 0.03em;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       padding: 4px 2px;
-      transition: color 0.3s ease;
+      transition: color 0.25s ease;
     }
 
     .phase-btn::before {
@@ -219,41 +309,237 @@
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: rgba(230, 165, 196, 0.3);
-      transition: background 0.3s ease, box-shadow 0.3s ease;
+      background: rgba(230, 165, 196, 0.28);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
     }
 
     .phase-btn:hover {
-      color: rgba(252, 220, 234, 0.85);
+      color: rgba(255, 226, 238, 0.85);
     }
 
     .phase-btn.active {
       color: #ffdce9;
+      font-weight: 500;
     }
 
     .phase-btn.active::before {
       background: #ff69a6;
-      box-shadow: 0 0 10px rgba(255, 105, 166, 0.9);
+      box-shadow: 0 0 9px rgba(255, 105, 166, 0.95);
     }
 
     #timer {
-      color: rgba(230, 185, 206, 0.45);
+      font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+      font-size: 10px;
+      color: rgba(230, 185, 206, 0.48);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
-    #top-shade {
-      position: fixed;
-      inset: 0 0 auto;
-      height: 230px;
-      z-index: 2;
+    /* Interactive tap character (hidden during video playback; appears only on globe tap) */
+    #person {
+      position: absolute;
+      z-index: 18;
+      width: 0;
+      height: 0;
       pointer-events: none;
-      background: linear-gradient(rgba(6,1,4,0.92) 35%, transparent);
+      display: none;
     }
 
-    @media (max-width: 600px) {
-      #hud { top: 48px; }
-      #bottom-bar { left: 16px; right: 16px; }
+    #person .body {
+      position: absolute;
+      left: -26px;
+      bottom: 0;
+      width: 52px;
+      transform-origin: 50% 100%;
+    }
+
+    #person.show .body {
+      animation: pop 0.52s cubic-bezier(0.2, 1.55, 0.4, 1) both;
+    }
+
+    #bubble {
+      position: absolute;
+      bottom: 84px;
+      left: -96px;
+      width: 192px;
+      padding: 8px 11px;
+      border-radius: 14px;
+      background: rgba(255, 240, 246, 0.97);
+      color: #520d2e;
+      text-align: center;
+      box-shadow: 0 8px 28px rgba(255, 90, 160, 0.42);
+    }
+
+    #bubble b {
+      display: block;
+      font-size: 15px;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    #bubble small {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      opacity: 0.72;
+    }
+
+    #person.show #bubble {
+      animation: pop 0.36s 0.22s both;
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.25); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* ── 2. MIDDLE CAPTION ── */
+    #caption {
+      flex: 0 0 auto;
+      padding: clamp(11px, 2.2vh, 18px) 10px;
+      text-align: center;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-weight: 700;
+      font-size: clamp(15px, 4.1vw, 19px);
+      line-height: 1.32;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+    }
+
+    /* ── 3. BOTTOM VS CODE-STYLE EDITOR PANEL ── */
+    #editor {
+      flex: 0 0 clamp(172px, 26dvh, 232px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      background: #0b060a;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    #editor-tabs {
+      flex: 0 0 28px;
+      display: flex;
+      align-items: stretch;
+      background: #080407;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #editor-tabs::-webkit-scrollbar { display: none; }
+
+    .editor-tab {
+      background: none;
+      border: none;
+      border-right: 1px solid rgba(255, 255, 255, 0.04);
+      border-top: 2px solid transparent;
+      padding: 0 12px;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 10.5px;
+      color: rgba(214, 178, 196, 0.48);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+
+    .editor-tab:hover {
+      color: rgba(247, 220, 232, 0.8);
+    }
+
+    .editor-tab.active {
+      background: #0b060a;
+      border-top-color: #f05a98;
+      color: #f9e4ee;
+      font-weight: 500;
+    }
+
+    #editor-body {
+      flex: 1 1 auto;
+      overflow: hidden;
+      padding: 7px 10px 6px 8px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: clamp(9.2px, 2.3vw, 10.5px);
+      line-height: 1.66;
+      color: #d8c2cd;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: baseline;
+      white-space: pre;
+      overflow: hidden;
+      min-height: 1.66em;
+    }
+
+    .ln {
+      flex: 0 0 28px;
+      text-align: right;
+      padding-right: 10px;
+      color: rgba(201, 138, 168, 0.34);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .tok-punct { color: #8c6d7e; }
+    .tok-key   { color: #d68cb0; }
+    .tok-str   { color: #f4d6e4; }
+    .tok-word  { color: #ff9bc4; }
+    .tok-num   { color: #efb986; }
+    .tok-kw    { color: #f26ca6; }
+    .tok-cmt   { color: #9c6e85; font-style: italic; }
+
+    .cursor {
+      display: inline-block;
+      width: 1.8px;
+      height: 1.15em;
+      background: #ff5ca0;
+      vertical-align: -0.18em;
+      margin-left: 1px;
+      box-shadow: 0 0 8px rgba(255, 92, 160, 0.85);
+      animation: blink 0.9s steps(1) infinite;
+    }
+
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    #editor-status {
+      flex: 0 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      background: #080407;
+      border-top: 1px solid rgba(255, 255, 255, 0.055);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 9.5px;
+      color: rgba(214, 178, 196, 0.45);
+    }
+
+    .status-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: rgba(242, 198, 218, 0.72);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #42d17d;
+      box-shadow: 0 0 6px rgba(66, 209, 125, 0.85);
     }
 
     #fallback-error {
@@ -267,1147 +553,323 @@
       padding: 24px;
       background: #060104;
       color: #ffdce9;
-      font-size: 15px;
+      font-size: 14px;
+      line-height: 1.5;
     }
 
-    #win { position: fixed; top: 0; left: 0; right: 0; height: 63%; overflow: hidden; transform: translateZ(0); border-bottom: 1px solid #2a1220; }
-    #caption { position: fixed; top: 63%; left: 0; right: 0; padding: 12px; text-align: center; font-weight: 600; font-size: 15px; color: #fff; }
-    #editor { position: fixed; top: calc(63% + 66px); left: 10px; right: 10px; bottom: 10px; overflow: hidden; border: 1px solid #2a1220; border-radius: 8px; background: #0b0509; font: 10px/1.8 ui-monospace, Menlo, monospace; color: #c98aa8; }
-    #tab { padding: 4px 10px; border-bottom: 1px solid #2a1220; }
-    #code { padding: 6px 10px; white-space: pre; }
-    .stat-num { font: 700 30px 'Inter', sans-serif; }
-    #quote-overlay { justify-content: flex-end; padding-bottom: 56px; }
-    .quote-text { font-size: clamp(19px, 3vw, 28px); font-style: italic; }
-    #cta-btn { margin-top: 12px; }
-    #person { position: absolute; z-index: 20; width: 0; height: 0; pointer-events: none; display: none; }
-    #person .body { position: absolute; left: -32px; bottom: 0; width: 64px; transform-origin: 50% 100%; }
-    #person.show .body { animation: pop .6s cubic-bezier(.2,1.6,.4,1) both; }
-    #bubble { position: absolute; bottom: 104px; width: 210px; left: -105px; padding: 10px 12px; border-radius: 16px; background: #fff0f6; color: #5a0f32; text-align: center; box-shadow: 0 0 30px #ff5aa088; }
-    #bubble b { display: block; font-size: 19px; line-height: 1.35; }
-    #bubble small { font-size: 11px; opacity: .7; }
-    #person.show #bubble { animation: pop .4s .35s both; }
-    @keyframes pop { from { transform: scale(0); opacity: 0; } }
+    @media (max-height: 640px) {
+      #editor { flex-basis: 150px; }
+      #caption { padding: 8px 10px; font-size: 14px; }
+      #titlebar { flex-basis: 24px; }
+    }
   </style>
 </head>
 <body>
-  <div id="win">
-  <div id="bg-glow"></div>
-  <canvas id="scene"></canvas>
-  <div id="top-shade"></div>
+  <div id="app">
+    <div id="win">
+      <div id="titlebar">
+        <div id="traffic-lights" aria-hidden="true">
+          <span class="dot red"></span>
+          <span class="dot yellow"></span>
+          <span class="dot green"></span>
+        </div>
+        <div id="top-label">i_love_you_globe — Three.js</div>
+        <div id="top-host">localhost:5173</div>
+      </div>
 
-  <div id="top-label">i_love_you_globe — Three.js</div>
+      <div id="stage">
+        <div id="bg-glow"></div>
+        <canvas id="scene"></canvas>
+        <div id="top-shade"></div>
 
-  <div id="hud">
-    <div>
-      <div class="stat-label">sentences</div>
-      <div class="stat-value">
-        <span class="stat-num" id="sentences-val">0</span>
-        <span class="stat-total">/ 23,733</span>
+        <div id="hud">
+          <div>
+            <div class="stat-label">sentences</div>
+            <div class="stat-value">
+              <span class="stat-num" id="sentences-val">0</span>
+              <span class="stat-total">/ 23,733</span>
+            </div>
+          </div>
+          <div>
+            <div class="stat-label">languages</div>
+            <div class="stat-value">
+              <span class="stat-num" id="languages-val">0</span>
+              <span class="stat-total">/ 189</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="quote-overlay">
+          <div class="quote-text">
+            Every country says it differently.<br />
+            Every heart means the same.
+          </div>
+          <button id="cta-btn" type="button">
+            <span>Comment</span>
+            <svg class="cta-heart" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#fff3f8" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
+            <span>for the globe</span>
+          </button>
+        </div>
+
+        <div id="bottom-bar">
+          <div id="phases">
+            <button class="phase-btn active" data-time="0">land</button>
+            <button class="phase-btn" data-time="2.3">words</button>
+            <button class="phase-btn" data-time="7.8">fly-in</button>
+            <button class="phase-btn" data-time="19.6">quote</button>
+          </div>
+          <div id="timer">00:00</div>
+        </div>
+
+        <!-- Hidden during normal playback; appears when tapping any country on the globe -->
+        <div id="person">
+          <svg class="body" viewBox="0 0 64 100" aria-hidden="true">
+            <ellipse cx="32" cy="97" rx="18" ry="3" fill="#ff69a6" opacity="0.85"/>
+            <path d="M25 70v25M39 70v25" stroke="#7d2a55" stroke-width="9" stroke-linecap="round"/>
+            <path d="M17 74V52q0-15 15-15t15 15v22z" fill="#ea4f8f"/>
+            <circle cx="32" cy="22" r="15" fill="#ffd2b0"/>
+            <path d="M17 22Q16 4 33 6t14 17Q36 20 31 12q-4 9-14 10z" fill="#3b1a2a"/>
+            <path d="M26 23h1M37 23h1M26 29q6 5 12 0" stroke="#3b1a2a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <path d="M18 50l8 14M46 50l-8 14" stroke="#ffd2b0" stroke-width="6" stroke-linecap="round"/>
+            <path d="M32 72C15 61 23 49 32 57c9-8 17 4 0 15z" fill="#ff2d6f" stroke="#fff0f6" stroke-width="2"/>
+          </svg>
+          <div id="bubble" aria-live="polite"><b></b><small></small></div>
+        </div>
       </div>
     </div>
-    <div>
-      <div class="stat-label">languages</div>
-      <div class="stat-value">
-        <span class="stat-num" id="languages-val">0</span>
-        <span class="stat-total">/ 189</span>
+
+    <div id="caption">pov: i wrote &ldquo;i love you&rdquo; 22,000 times&hellip;<br />and it became the world</div>
+
+    <div id="editor">
+      <div id="editor-tabs">
+        <button class="editor-tab active" data-tab="languages" type="button">languages.json</button>
+        <button class="editor-tab" data-tab="geo" type="button">countries.geo.json</button>
+        <button class="editor-tab" data-tab="globe" type="button">globe.js</button>
+      </div>
+      <div id="editor-body"></div>
+      <div id="editor-status">
+        <div class="status-group">
+          <span class="live-pill"><span class="live-dot"></span>Live</span>
+          <span id="status-mode">JSON</span>
+          <span>UTF-8</span>
+        </div>
+        <span id="status-pos">Ln 1, Col 1</span>
       </div>
     </div>
   </div>
-
-  <div id="quote-overlay">
-    <div class="quote-text">
-      Every country says it differently.<br />
-      Every heart means the same.
-    </div>
-    <button id="cta-btn" type="button">Comment &#10084;&#65039; for the globe</button>
-  </div>
-
-  <div id="bottom-bar">
-    <div id="phases">
-      <button class="phase-btn active" data-time="0">land</button>
-      <button class="phase-btn" data-time="2.4">words</button>
-      <button class="phase-btn" data-time="8.2">fly-in</button>
-      <button class="phase-btn" data-time="19.8">quote</button>
-    </div>
-    <div id="timer">00:00</div>
-  </div>
-
-  <div id="person">
-    <svg class="body" viewBox="0 0 64 100" aria-hidden="true">
-      <ellipse cx="32" cy="97" rx="18" ry="3" fill="#ff69a6"/>
-      <path d="M25 70v25M39 70v25" stroke="#7d2a55" stroke-width="9" stroke-linecap="round"/>
-      <path d="M17 74V52q0-15 15-15t15 15v22z" fill="#ea4f8f"/>
-      <circle cx="32" cy="22" r="15" fill="#ffd2b0"/>
-      <path d="M17 22Q16 4 33 6t14 17Q36 20 31 12q-4 9-14 10z" fill="#3b1a2a"/>
-      <path d="M26 23h1M37 23h1M26 29q6 5 12 0" stroke="#3b1a2a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M18 50l8 14M46 50l-8 14" stroke="#ffd2b0" stroke-width="6" stroke-linecap="round"/>
-      <path d="M32 72C15 61 23 49 32 57c9-8 17 4 0 15z" fill="#ff2d6f" stroke="#fff0f6" stroke-width="2"/>
-    </svg>
-    <div id="bubble" aria-live="polite"><b></b><small></small></div>
-  </div>
-  </div>
-  <div id="caption">pov: i wrote "i love you" 22,000 times…<br>and it became the world</div>
-  <div id="editor"><div id="tab">languages.json</div><div id="code"></div></div>
 
   <div id="fallback-error">
-    Internet aloqasini tekshiring (Three.js CDN yuklanmadi).
+    Internet aloqasini tekshiring — Three.js kutubxonasi yuklanmadi.<br />
+    (Agar oflayn ishlatmoqchi bo‘lsangiz, three.min.js faylini shu papkaga qo‘ying.)
   </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-  <script>window.THREE || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 
   <script>
     (function () {
-      if (typeof THREE === 'undefined') {
-        document.getElementById('fallback-error').style.display = 'flex';
-        return;
-      }
-
-      // ──────────────────────────────────────────────────────────────
-      // 1. REAL MULTILINGUAL "I LOVE YOU" DATASET (zone: 0, 1, 2)
-      // ──────────────────────────────────────────────────────────────
-      const LANGUAGES = [
-        // Zone 0: Americas, Navajo, Global & Uzbek
-        { text: "I love you", zone: 0, latin: true },
-        { text: "Te amo", zone: 0, latin: true },
-        { text: "Áyóóʼánííníshʼní", zone: 0, latin: true },
-        { text: "Eu te amo", zone: 0, latin: true },
-        { text: "Je t'aime", zone: 0, latin: true },
-        { text: "Men seni sevaman", zone: 0, latin: true },
-        { text: "Kuyayki", zone: 0, latin: true },
-        { text: "Aloha au iā ʻoe", zone: 0, latin: true },
-        { text: "Kei te aroha au ki a koe", zone: 0, latin: true },
-        { text: "Mi amas vin", zone: 0, latin: true },
-        { text: "T'estimo", zone: 0, latin: true },
-        { text: "Ámote", zone: 0, latin: true },
-
-        // Zone 1: Europe, Central Asia, Caucasus & Middle East
-        { text: "Je t'aime", zone: 1, latin: true },
-        { text: "Ich liebe dich", zone: 1, latin: true },
-        { text: "Ti amo", zone: 1, latin: true },
-        { text: "Ik hou van jou", zone: 1, latin: true },
-        { text: "Kocham cię", zone: 1, latin: true },
-        { text: "Я тебя люблю", zone: 1, latin: false },
-        { text: "Я тебе кохаю", zone: 1, latin: false },
-        { text: "Я цябе кахаю", zone: 1, latin: false },
-        { text: "Miluji tě", zone: 1, latin: true },
-        { text: "Ľúbim ťa", zone: 1, latin: true },
-        { text: "Szeretlek", zone: 1, latin: true },
-        { text: "Te iubesc", zone: 1, latin: true },
-        { text: "Обичам те", zone: 1, latin: false },
-        { text: "Волим те", zone: 1, latin: false },
-        { text: "Volim te", zone: 1, latin: true },
-        { text: "Ljubim te", zone: 1, latin: true },
-        { text: "Të dua", zone: 1, latin: true },
-        { text: "Те сакам", zone: 1, latin: false },
-        { text: "Σ' αγαπώ", zone: 1, latin: false },
-        { text: "Jag älskar dig", zone: 1, latin: true },
-        { text: "Jeg elsker deg", zone: 1, latin: true },
-        { text: "Jeg elsker dig", zone: 1, latin: true },
-        { text: "Minä rakastan sinua", zone: 1, latin: true },
-        { text: "Ég elska þig", zone: 1, latin: true },
-        { text: "Ma armastan sind", zone: 1, latin: true },
-        { text: "Es tevi mīlu", zone: 1, latin: true },
-        { text: "Aš tave myliu", zone: 1, latin: true },
-        { text: "Tá grá agam duit", zone: 1, latin: true },
-        { text: "Tha gaol agam ort", zone: 1, latin: true },
-        { text: "Rwy'n dy garu di", zone: 1, latin: true },
-        { text: "Maite zaitut", zone: 1, latin: true },
-        { text: "Inħobbok", zone: 1, latin: true },
-        { text: "Seni seviyorum", zone: 1, latin: true },
-        { text: "Mən səni sevirəm", zone: 1, latin: true },
-        { text: "Men seni sevaman", zone: 1, latin: true },
-        { text: "Men seni söýýärin", zone: 1, latin: true },
-        { text: "Мен сені жақсы көремін", zone: 1, latin: false },
-        { text: "Мен сени сүйөм", zone: 1, latin: false },
-        { text: "Ман туро дӯст медорам", zone: 1, latin: false },
-        { text: "Мин сине яратам", zone: 1, latin: false },
-        { text: "Мин һине яратам", zone: 1, latin: false },
-        { text: "მიყვარხარ", zone: 1, latin: false },
-        { text: "Ես քեզ սիրում եմ", zone: 1, latin: false },
-        { text: "أحبك", zone: 1, latin: false },
-        { text: "دوستت دارم", zone: 1, latin: false },
-        { text: "אני אוהב אותך", zone: 1, latin: false },
-        { text: "Ez te hez dikim", zone: 1, latin: true },
-        { text: "Nakupenda", zone: 1, latin: true },
-        { text: "Ngiyakuthanda", zone: 1, latin: true },
-        { text: "Ndiyakuthanda", zone: 1, latin: true },
-        { text: "Ek het jou lief", zone: 1, latin: true },
-        { text: "Tiako ianao", zone: 1, latin: true },
-        { text: "Waan ku jeclahay", zone: 1, latin: true },
-        { text: "Mo nifẹ rẹ", zone: 1, latin: true },
-        { text: "A hụrụ m gị n'anya", zone: 1, latin: true },
-        { text: "Ina son ka", zone: 1, latin: true },
-        { text: "እወድሃለሁ", zone: 1, latin: false },
-
-        // Zone 2: South Asia, East Asia, Southeast Asia
-        { text: "मैं तुमसे प्यार करता हूँ", zone: 2, latin: false },
-        { text: "माझं तुझ्यावर प्रेम आहे", zone: 2, latin: false },
-        { text: "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", zone: 2, latin: false },
-        { text: "నేను నిన్ను ప్రేమిస్తున్నాను", zone: 2, latin: false },
-        { text: "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", zone: 2, latin: false },
-        { text: "நான் உன்னைக் காதலிக்கிறேன்", zone: 2, latin: false },
-        { text: "আমি তোমায় ভালোবাসি", zone: 2, latin: false },
-        { text: "હું તને પ્રેમ કરું છું", zone: 2, latin: false },
-        { text: "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", zone: 2, latin: false },
-        { text: "میں تم سے پیار کرتا ہوں", zone: 2, latin: false },
-        { text: "म तिमीलाई माया गर्छु", zone: 2, latin: false },
-        { text: "මම ඔයාට ආදරෙයි", zone: 2, latin: false },
-        { text: "زه له تا سره مینه لرم", zone: 2, latin: false },
-        { text: "我爱你", zone: 2, latin: false },
-        { text: "我愛你", zone: 2, latin: false },
-        { text: "愛してる", zone: 2, latin: false },
-        { text: "사랑해", zone: 2, latin: false },
-        { text: "Би чамд хайртай", zone: 2, latin: false },
-        { text: "Tôi yêu bạn", zone: 2, latin: true },
-        { text: "ฉันรักคุณ", zone: 2, latin: false },
-        { text: "Aku cinta kamu", zone: 2, latin: true },
-        { text: "Saya cinta padamu", zone: 2, latin: true },
-        { text: "Mahal kita", zone: 2, latin: true },
-        { text: "ខ្ញុំស្រឡាញ់អ្នក", zone: 2, latin: false },
-        { text: "ຂ້ອຍຮັກເຈົ້າ", zone: 2, latin: false },
-        { text: "မင်းကိုချစ်တယ်", zone: 2, latin: false },
-        { text: "مەن سىزنى ياخشى كۆرىمەن", zone: 2, latin: false },
-        { text: "ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད", zone: 2, latin: false },
-        { text: "Men seni sevaman", zone: 2, latin: true }
-      ];
-
-      const PALETTE = [
-        "#ff9ec4", "#f57ead", "#d9699e", "#ffd4e5",
-        "#ea70a6", "#c65e94", "#ffb5d3", "#ffe6f0"
-      ];
-
-      // ──────────────────────────────────────────────────────────────
-      // 2. THREE.JS SCENE SETUP
-      // ──────────────────────────────────────────────────────────────
-      const win = document.getElementById('win');
-      const canvas = document.getElementById('scene');
-      const renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        alpha: true,
-        powerPreference: 'high-performance'
-      });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(win.clientWidth, win.clientHeight);
-
-      const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x070105, 0.068);
-
-      const camera = new THREE.PerspectiveCamera(
-        46,
-        win.clientWidth / win.clientHeight,
-        0.1,
-        80
-      );
-
-      const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
-      const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
-
-      function getBaseCameraZ() {
-        const aspect = win.clientWidth / Math.max(win.clientHeight, 1);
-        if (aspect < 0.65) return 9.0;
-        if (aspect < 0.95) return 7.4;
-        return 6.0;
-      }
-
-      // ──────────────────────────────────────────────────────────────
-      // 3. GLOBE GROUP (INNER, RIM, HALO, WORDS, LAND DOTS)
-      // ──────────────────────────────────────────────────────────────
-      const globeGroup = new THREE.Group();
-      scene.add(globeGroup);
-
-      const GLOBE_R = 2.0;
-
-      // Dark inner core with subtle rose Fresnel inner rim
-      const innerMat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: true,
-        fog: false,
-        uniforms: {
-          uAlpha: { value: 1.0 }
-        },
-        vertexShader: `
-          varying vec3 vNormal;
-          varying vec3 vViewPos;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vViewPos = -mv.xyz;
-            vNormal = normalize(normalMatrix * normal);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: `
-          uniform float uAlpha;
-          varying vec3 vNormal;
-          varying vec3 vViewPos;
-          void main() {
-            vec3 N = normalize(vNormal);
-            vec3 V = normalize(vViewPos);
-            float ndv = max(dot(N, V), 0.0);
-            float innerGlow = pow(max(1.0 - ndv, 0.0), 2.5);
-            float thinRim = pow(max(1.0 - ndv, 0.0), 6.2);
-            vec3 base = vec3(0.052, 0.009, 0.028);
-            vec3 edgeCol = vec3(0.58, 0.16, 0.34);
-            vec3 rimCol = vec3(1.0, 0.62, 0.80);
-            vec3 col = mix(base, edgeCol, innerGlow * 0.68) + rimCol * thinRim * 0.62;
-            gl_FragColor = vec4(col, uAlpha);
-          }
-        `
-      });
-      const innerSphere = new THREE.Mesh(
-        new THREE.SphereGeometry(GLOBE_R - 0.012, 64, 64),
-        innerMat
-      );
-      globeGroup.add(innerSphere);
-
-      // Sharp crisp rim outline hugging the planet silhouette
-      const rimMat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.FrontSide,
-        fog: false,
-        uniforms: {
-          uAlpha: { value: 1.0 },
-          uPulse: { value: 0.0 }
-        },
-        vertexShader: `
-          varying vec3 vNormal;
-          varying vec3 vViewPos;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vViewPos = -mv.xyz;
-            vNormal = normalize(normalMatrix * normal);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: `
-          uniform float uAlpha;
-          uniform float uPulse;
-          varying vec3 vNormal;
-          varying vec3 vViewPos;
-          void main() {
-            vec3 N = normalize(vNormal);
-            vec3 V = normalize(vViewPos);
-            float ndv = max(dot(N, V), 0.0);
-            float rim = pow(max(1.0 - ndv, 0.0), 4.6);
-            float directional = 0.68 + 0.32 * sin(N.x * 2.1 - N.y * 1.9 + uPulse);
-            vec3 col = mix(vec3(0.86, 0.28, 0.56), vec3(1.0, 0.78, 0.88), rim);
-            float a = rim * directional * 0.78 * uAlpha;
-            gl_FragColor = vec4(col * a, a);
-          }
-        `
-      });
-      const rimMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(GLOBE_R + 0.025, 64, 64),
-        rimMat
-      );
-      globeGroup.add(rimMesh);
-
-      // Soft outer magenta atmospheric halo (BackSide fades cleanly to 0 at edge)
-      const haloMat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.BackSide,
-        fog: false,
-        uniforms: {
-          uAlpha: { value: 1.0 }
-        },
-        vertexShader: `
-          varying vec3 vNormal;
-          varying vec3 vViewPos;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vViewPos = -mv.xyz;
-            vNormal = normalize(normalMatrix * normal);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: `
-          uniform float uAlpha;
-          varying vec3 vNormal;
-          varying vec3 vViewPos;
-          void main() {
-            vec3 N = normalize(vNormal);
-            vec3 V = normalize(vViewPos);
-            float ndv = max(dot(-N, V), 0.0);
-            float glow = pow(ndv, 3.8);
-            vec3 col = vec3(0.95, 0.34, 0.62);
-            float a = glow * 0.62 * uAlpha;
-            gl_FragColor = vec4(col * a, a);
-          }
-        `
-      });
-      const haloSphere = new THREE.Mesh(
-        new THREE.SphereGeometry(GLOBE_R + 0.68, 64, 64),
-        haloMat
-      );
-      globeGroup.add(haloSphere);
-
-      // Placeholder handles updated once land mask loads
-      let landPointsMat = null;
-      let landPointsMesh = null;
-      let wordsMesh = null;
-      let wordsMat = null;
-
-      // ──────────────────────────────────────────────────────────────
-      // 4. FLOATING PINK STARDUST PARTICLES (all phases + quote bokeh)
-      // ──────────────────────────────────────────────────────────────
-      const DUST_COUNT = 340;
-      const dustPositions = new Float32Array(DUST_COUNT * 3);
-      const dustSizes = new Float32Array(DUST_COUNT);
-      const dustPhases = new Float32Array(DUST_COUNT);
-      const dustSpeeds = new Float32Array(DUST_COUNT);
-
-      for (let i = 0; i < DUST_COUNT; i++) {
-        dustPositions[i * 3] = (Math.random() - 0.5) * 18;
-        dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 11;
-        dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 12 - 1.5;
-        dustSizes[i] = 1.5 + Math.random() * 4.5;
-        dustPhases[i] = Math.random() * Math.PI * 2;
-        dustSpeeds[i] = 0.25 + Math.random() * 0.65;
-      }
-
-      const dustGeo = new THREE.BufferGeometry();
-      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
-      dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dustSizes, 1));
-      dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhases, 1));
-      dustGeo.setAttribute('aSpeed', new THREE.BufferAttribute(dustSpeeds, 1));
-
-      const dustMat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        fog: false,
-        uniforms: {
-          uTime: { value: 0 },
-          uAlpha: { value: 0.48 },
-          uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
-        },
-        vertexShader: `
-          attribute float aSize;
-          attribute float aPhase;
-          attribute float aSpeed;
-          uniform float uTime;
-          uniform float uPixelRatio;
-          varying float vTwinkle;
-          void main() {
-            vec3 p = position;
-            p.y += sin(uTime * aSpeed + aPhase) * 0.22;
-            p.x += cos(uTime * aSpeed * 0.6 + aPhase) * 0.14;
-            vec4 mv = modelViewMatrix * vec4(p, 1.0);
-            gl_PointSize = clamp(aSize * uPixelRatio * (18.0 / max(-mv.z, 1.2)), 1.5, 16.0);
-            vTwinkle = 0.4 + 0.6 * sin(uTime * (1.2 + aSpeed) + aPhase);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: `
-          uniform float uAlpha;
-          varying float vTwinkle;
-          void main() {
-            float d = length(gl_PointCoord - vec2(0.5));
-            if (d > 0.5) discard;
-            float soft = smoothstep(0.5, 0.04, d);
-            vec3 col = mix(vec3(0.88, 0.36, 0.62), vec3(1.0, 0.84, 0.92), soft);
-            float a = soft * vTwinkle * uAlpha;
-            gl_FragColor = vec4(col * a, a);
-          }
-        `
-      });
-      const dustPoints = new THREE.Points(dustGeo, dustMat);
-      dustPoints.renderOrder = 20;
-      scene.add(dustPoints);
-
-      // ──────────────────────────────────────────────────────────────
-      // 5. FLY-IN 3D CURVED TEXT SHEETS (3 seamless regional zones)
-      // ──────────────────────────────────────────────────────────────
-      const flyGroup = new THREE.Group();
-      scene.add(flyGroup);
-
-      function buildFlySheetTexture(zoneIdx) {
-        const W = 2048;
-        const H = 1024;
-        const c = document.createElement('canvas');
-        c.width = W;
-        c.height = H;
-        const ctx = c.getContext('2d');
-        ctx.clearRect(0, 0, W, H);
-
-        // Subtle starry dot scatter behind text
-        for (let i = 0; i < 420; i++) {
-          const sx = Math.random() * W;
-          const sy = Math.random() * H;
-          const sr = 0.8 + Math.random() * 1.9;
-          ctx.fillStyle = `rgba(255, 160, 204, ${(0.08 + Math.random() * 0.25).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        const pool = LANGUAGES.filter(l => l.zone === zoneIdx);
-        const rows = 15;
-        const rowH = H / rows;
-
-        // Pick curated clusters for visual authenticity matching the video
-        for (let r = 0; r < rows; r++) {
-          const y = (r + 0.52) * rowH;
-          let x = ((r % 3) * 42) - 24;
-
-          // Banding style: rows alternate related languages organically
-          const bandBase = Math.floor((r / rows) * Math.min(pool.length, 6));
-          const maxSpan = W + 60;
-
-          while (x < maxSpan) {
-            let item;
-            if (zoneIdx === 0) {
-              // Mirrors Americas sweep: "I love you" / "Te amo" / "Áyóóʼánííníshʼní"
-              const pick = (r < 6)
-                ? [pool[0], pool[1], pool[0], pool[2], pool[0], pool[5]]
-                : [pool[0], pool[1], pool[2], pool[3], pool[0], pool[4], pool[5]];
-              item = pick[(Math.floor(Math.random() * pick.length) + r) % pick.length];
-            } else if (zoneIdx === 1) {
-              // Mirrors Europe/Middle East sweep
-              const pick = (r % 5 < 2)
-                ? [pool[0], pool[1], pool[2], pool[0], pool[1]]
-                : [pool[0], pool[1], pool[2], pool[Math.min(pool.length - 1, (bandBase + Math.floor(Math.random() * pool.length)))]];
-              item = pick[Math.floor(Math.random() * pick.length)];
-            } else {
-              // Mirrors South & East Asia sweep (Kannada, Malayalam, Tamil, Telugu, Hindi, Marathi, CJK)
-              item = pool[(bandBase * 2 + Math.floor(Math.random() * 8)) % pool.length];
+      // Clean async script loader with automatic CDN mirror fallback
+      function loadScript(urls) {
+        return new Promise((resolve, reject) => {
+          let idx = 0;
+          function next() {
+            if (idx >= urls.length) {
+              reject(new Error('All script mirrors failed'));
+              return;
             }
-
-            const fontSize = item.latin ? 44 : 36;
-            ctx.font = item.latin
-              ? `italic 600 ${fontSize}px "Cormorant Garamond", Georgia, "Times New Roman", serif`
-              : `600 ${fontSize}px "Segoe UI", "Noto Sans", system-ui, sans-serif`;
-
-            const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-            const alpha = 0.56 + Math.random() * 0.44;
-            const tw = ctx.measureText(item.text).width;
-
-            ctx.save();
-            ctx.globalAlpha = alpha;
-            ctx.textBaseline = 'middle';
-            ctx.shadowColor = '#ff5aa0';
-            ctx.shadowBlur = 16;
-            ctx.fillStyle = color;
-            ctx.fillText(item.text, x, y);
-
-            // Extra bright inner core for crisp glow
-            ctx.shadowBlur = 3;
-            ctx.fillStyle = Math.random() > 0.62 ? '#fff0f6' : color;
-            ctx.fillText(item.text, x, y);
-            ctx.restore();
-
-            x += tw + 36 + Math.random() * 28;
+            const s = document.createElement('script');
+            s.src = urls[idx++];
+            s.async = true;
+            s.onload = () => resolve();
+            s.onerror = () => {
+              s.remove();
+              next();
+            };
+            document.head.appendChild(s);
           }
+          next();
+        });
+      }
+
+      function initDependencies() {
+        const loadThree = window.THREE
+          ? Promise.resolve()
+          : loadScript([
+              'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+              'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+            ]);
+
+        const loadTopo = window.topojson
+          ? Promise.resolve()
+          : loadScript([
+              'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js',
+              'https://cdnjs.cloudflare.com/ajax/libs/topojson-client/3.0.0/topojson-client.min.js'
+            ]).catch(() => {});
+
+        return Promise.all([loadThree, loadTopo]);
+      }
+
+      function startApp() {
+        if (typeof THREE === 'undefined') {
+          document.getElementById('fallback-error').style.display = 'flex';
+          return;
         }
 
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.anisotropy = maxAniso;
-        tex.needsUpdate = true;
-        return tex;
-      }
-
-      const curvedGeo = new THREE.PlaneGeometry(28, 17, 64, 40);
-      const posAttr = curvedGeo.attributes.position;
-      for (let i = 0; i < posAttr.count; i++) {
-        const px = posAttr.getX(i);
-        const py = posAttr.getY(i);
-        posAttr.setZ(i, -(px * px) * 0.011 - (py * py) * 0.016);
-      }
-      curvedGeo.computeVertexNormals();
-
-      const flySheets = [];
-      function createFlySheets() {
-        for (let z = 0; z < 3; z++) {
-          const tex = buildFlySheetTexture(z);
-          const mat = new THREE.MeshBasicMaterial({
-            map: tex,
-            transparent: true,
-            opacity: 0,
-            depthTest: false,
-            depthWrite: false,
-            fog: true,
-            side: THREE.FrontSide
-          });
-          const mesh = new THREE.Mesh(curvedGeo, mat);
-          mesh.rotation.x = -1.14;
-          mesh.position.set(0, -0.42, -1.75);
-          mesh.renderOrder = 5 + z;
-          mesh.visible = false;
-          flyGroup.add(mesh);
-          flySheets.push({ mesh, mat, tex });
-        }
-      }
-
-      // ──────────────────────────────────────────────────────────────
-      // 6. WORLD LAND MASK (world-atlas GeoJSON + Offline Fallback)
-      // ──────────────────────────────────────────────────────────────
-      const MW = 1024;
-      const MH = 512;
-
-      function drawFallbackContinents(ctx, W, H) {
-        // Simplified real-world continent polygons used only if JSON fetch fails
-        const polys = [
-          // North America
-          [[-168,66],[-150,70],[-125,70],[-96,68],[-80,62],[-65,58],[-55,47],[-68,44],[-75,35],[-81,25],[-84,30],[-97,26],[-96,19],[-88,21],[-84,10],[-78,8],[-82,9],[-88,13],[-94,16],[-105,20],[-112,28],[-117,32],[-124,42],[-130,54],[-142,60],[-160,56]],
-          // Greenland
-          [[-52,60],[-40,65],[-20,74],[-18,82],[-55,82],[-68,76],[-58,68]],
-          // South America
-          [[-78,10],[-68,12],[-60,8],[-50,0],[-35,-6],[-38,-14],[-42,-23],[-50,-28],[-56,-36],[-65,-42],[-67,-54],[-74,-52],[-73,-40],[-71,-28],[-72,-18],[-81,-5],[-78,2]],
-          // Europe
-          [[-9,37],[-9,43],[-2,43],[0,46],[-5,48],[2,51],[8,54],[12,56],[10,59],[5,61],[12,66],[22,70],[32,68],[42,66],[58,68],[56,50],[44,48],[38,44],[28,42],[24,38],[18,40],[14,44],[10,44],[4,43],[-2,36]],
-          // Africa
-          [[-17,15],[-12,26],[-6,36],[4,37],[11,36],[20,32],[32,31],[36,22],[42,12],[51,11],[44,2],[40,-10],[35,-24],[28,-33],[18,-34],[14,-22],[12,-10],[8,4],[-4,5],[-14,10]],
-          // Madagascar
-          [[44,-25],[47,-14],[50,-15],[48,-24]],
-          // Asia
-          [[30,42],[38,44],[46,48],[56,50],[58,68],[74,73],[102,75],[128,72],[152,70],[170,66],[164,58],[150,58],[140,52],[134,42],[128,36],[122,40],[118,32],[121,25],[114,22],[108,16],[104,8],[100,14],[94,18],[88,22],[80,8],[72,20],[66,25],[58,25],[52,26],[46,30],[36,36],[26,38]],
-          // Japan
-          [[130,31],[136,35],[141,40],[145,44],[141,45],[138,38],[132,34]],
-          // Indonesia / SE islands
-          [[96,5],[104,-5],[106,-6],[100,0]],
-          [[106,-6],[115,-8],[114,-9],[106,-7]],
-          [[109,1],[118,4],[118,-3],[110,-3]],
-          // Philippines
-          [[120,18],[124,14],[126,6],[122,8],[121,15]],
-          // Australia
-          [[114,-22],[122,-16],[132,-12],[142,-11],[146,-18],[153,-26],[150,-36],[140,-38],[130,-32],[115,-34],[113,-26]],
-          // New Zealand
-          [[167,-46],[172,-41],[178,-37],[174,-35],[171,-43]]
+        // ──────────────────────────────────────────────────────────────
+        // 1. REAL MULTILINGUAL "I LOVE YOU" DATASET
+        // ──────────────────────────────────────────────────────────────
+        const JSON_ENTRIES = [
+          { lang: "English", text: "I love you", n: 3280 },
+          { lang: "Arabic", text: "أحبك", n: 2446 },
+          { lang: "Portuguese", text: "Te amo", n: 1709 },
+          { lang: "Spanish", text: "Te amo", n: 1665 },
+          { lang: "Mandarin (Simplified)", text: "我爱你", n: 1209 },
+          { lang: "French", text: "Je t'aime", n: 1219 },
+          { lang: "Russian", text: "Я тебя люблю", n: 1167 },
+          { lang: "German", text: "Ich liebe dich", n: 984 },
+          { lang: "Italian", text: "Ti amo", n: 912 },
+          { lang: "Turkish", text: "Seni seviyorum", n: 845 },
+          { lang: "Japanese", text: "愛してる", n: 792 },
+          { lang: "Korean", text: "사랑해", n: 760 },
+          { lang: "Dutch", text: "Ik hou van jou", n: 702 },
+          { lang: "Polish", text: "Kocham cię", n: 641 },
+          { lang: "Hindi", text: "मैं तुमसे प्यार करता हूँ", n: 608 },
+          { lang: "Ukrainian", text: "Я тебе кохаю", n: 564 },
+          { lang: "Uzbek", text: "Men seni sevaman", n: 512 },
+          { lang: "Persian", text: "دوستت دارم", n: 486 },
+          { lang: "Swedish", text: "Jag älskar dig", n: 448 },
+          { lang: "Greek", text: "Σ' αγαπώ", n: 423 },
+          { lang: "Czech", text: "Miluji tě", n: 398 },
+          { lang: "Hungarian", text: "Szeretlek", n: 382 },
+          { lang: "Romanian", text: "Te iubesc", n: 365 },
+          { lang: "Vietnamese", text: "Tôi yêu bạn", n: 344 },
+          { lang: "Hebrew", text: "אני אוהב אותך", n: 329 },
+          { lang: "Indonesian", text: "Aku cinta kamu", n: 318 },
+          { lang: "Finnish", text: "Minä rakastan sinua", n: 304 },
+          { lang: "Norwegian Bokmål", text: "Jeg elsker deg", n: 289 },
+          { lang: "Danish", text: "Jeg elsker dig", n: 278 },
+          { lang: "Bulgarian", text: "Обичам те", n: 266 },
+          { lang: "Serbian", text: "Волим те", n: 259 },
+          { lang: "Croatian", text: "Volim te", n: 247 },
+          { lang: "Slovak", text: "Ľúbim ťa", n: 235 },
+          { lang: "Thai", text: "ฉันรักคุณ", n: 229 },
+          { lang: "Malay", text: "Saya cinta padamu", n: 214 },
+          { lang: "Bengali", text: "আমি তোমায় ভালোবাসি", n: 205 },
+          { lang: "Urdu", text: "میں تم سے پیار کرتا ہوں", n: 196 },
+          { lang: "Tamil", text: "நான் உன்னைக் காதலிக்கிறேன்", n: 188 },
+          { lang: "Telugu", text: "నేను నిన్ను ప్రేమిస్తున్నాను", n: 179 },
+          { lang: "Kannada", text: "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", n: 172 },
+          { lang: "Malayalam", text: "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", n: 165 },
+          { lang: "Marathi", text: "माझं तुझ्यावर प्रेम आहे", n: 158 },
+          { lang: "Gujarati", text: "હું તને પ્રેમ કરું છું", n: 151 },
+          { lang: "Punjabi", text: "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", n: 146 },
+          { lang: "Catalan", text: "T'estimo", n: 142 },
+          { lang: "Esperanto", text: "Mi amas vin", n: 137 },
+          { lang: "Filipino", text: "Mahal kita", n: 132 },
+          { lang: "Kazakh", text: "Мен сені жақсы көремін", n: 127 },
+          { lang: "Azerbaijani", text: "Mən səni sevirəm", n: 123 },
+          { lang: "Georgian", text: "მიყვარხარ", n: 118 },
+          { lang: "Armenian", text: "Ես քեզ սիրում եմ", n: 114 },
+          { lang: "Belarusian", text: "Я цябе кахаю", n: 109 },
+          { lang: "Slovene", text: "Ljubim te", n: 104 },
+          { lang: "Lithuanian", text: "Aš tave myliu", n: 98 },
+          { lang: "Latvian", text: "Es tevi mīlu", n: 95 },
+          { lang: "Estonian", text: "Ma armastan sind", n: 91 },
+          { lang: "Albanian", text: "Të dua", n: 88 },
+          { lang: "Macedonian", text: "Те сакам", n: 84 },
+          { lang: "Icelandic", text: "Ég elska þig", n: 80 },
+          { lang: "Irish", text: "Tá grá agam duit", n: 77 },
+          { lang: "Welsh", text: "Rwy'n dy garu di", n: 74 },
+          { lang: "Scottish Gaelic", text: "Tha gaol agam ort", n: 70 },
+          { lang: "Basque", text: "Maite zaitut", n: 68 },
+          { lang: "Galician", text: "Ámote", n: 65 },
+          { lang: "Maltese", text: "Inħobbok", n: 63 },
+          { lang: "Swahili", text: "Nakupenda", n: 61 },
+          { lang: "Khmer", text: "ខ្ញុំស្រឡាញ់អ្នក", n: 58 },
+          { lang: "Nepali", text: "म तिमीलाई माया गर्छु", n: 56 },
+          { lang: "Sinhala", text: "මම ඔයාට ආදරෙයි", n: 54 },
+          { lang: "Pashto", text: "زه له تا سره مینه لرم", n: 52 },
+          { lang: "Kurdish", text: "Ez te hez dikim", n: 50 },
+          { lang: "Kyrgyz", text: "Мен сени сүйөм", n: 48 },
+          { lang: "Tajik", text: "Ман туро дӯст медорам", n: 47 },
+          { lang: "Turkmen", text: "Men seni söýýärin", n: 45 },
+          { lang: "Tatar", text: "Мин сине яратам", n: 44 },
+          { lang: "Bashkir", text: "Мин һине яратам", n: 42 },
+          { lang: "Uyghur", text: "مەن سىزنى ياخشى كۆرىمەن", n: 41 },
+          { lang: "Mongolian", text: "Би чамд хайртай", n: 40 },
+          { lang: "Burmese", text: "မင်းကိုချစ်တယ်", n: 39 },
+          { lang: "Lao", text: "ຂ້ອຍຮັກເຈົ້າ", n: 38 },
+          { lang: "Amharic", text: "እወድሃለሁ", n: 37 },
+          { lang: "Somali", text: "Waan ku jeclahay", n: 36 },
+          { lang: "Afrikaans", text: "Ek het jou lief", n: 35 },
+          { lang: "Zulu", text: "Ngiyakuthanda", n: 34 },
+          { lang: "Xhosa", text: "Ndiyakuthanda", n: 33 },
+          { lang: "Malagasy", text: "Tiako ianao", n: 32 },
+          { lang: "Yoruba", text: "Mo nifẹ rẹ", n: 32 },
+          { lang: "Igbo", text: "A hụrụ m gị n'anya", n: 31 },
+          { lang: "Hausa", text: "Ina son ka", n: 31 },
+          { lang: "Kinyarwanda", text: "Ndagukunda", n: 30 },
+          { lang: "Sesotho", text: "Kea u rata", n: 29 },
+          { lang: "Swazi", text: "Ngiyakutsandza", n: 29 },
+          { lang: "Tigrinya", text: "ኣፍቅረካ", n: 28 },
+          { lang: "Mandarin (Traditional)", text: "我愛你", n: 28 },
+          { lang: "Dzongkha", text: "ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད", n: 28 },
+          { lang: "Hawaiian", text: "Aloha au iā ʻoe", n: 27 },
+          { lang: "Navajo", text: "Áyóóʼánííníshʼní", n: 27 },
+          { lang: "Quechua", text: "Kuyayki", n: 27 },
+          { lang: "Chechen", text: "Суна хьо еза", n: 27 },
+          { lang: "Ligurian", text: "Te veuggio ben", n: 27 },
+          { lang: "Cornish", text: "My a'th kar", n: 25 },
+          { lang: "Eastern Mari", text: "Мый тыйым йӧратем", n: 25 },
+          { lang: "Māori", text: "Kei te aroha au ki a koe", n: 25 }
         ];
-        ctx.fillStyle = '#ffffff';
-        for (const p of polys) {
-          ctx.beginPath();
-          p.forEach(([lon, lat], idx) => {
-            const x = ((lon + 180) / 360) * W;
-            const y = ((90 - lat) / 180) * H;
-            if (idx === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          });
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
 
-      function drawGeoFeatures(ctx, features, W, H) {
-        ctx.fillStyle = '#ffffff';
+        // Regional zones tailored 1/1 to the video's fly-in choreography
+        const FLY_ZONES = [
+          // Zone 0 (00:08–00:11): Americas & global ("I love you", "Te amo", "Áyóóʼánííníshʼní")
+          [
+            { text: "I love you", latin: true, weight: 5 },
+            { text: "Te amo", latin: true, weight: 4 },
+            { text: "Áyóóʼánííníshʼní", latin: true, weight: 2 },
+            { text: "Eu te amo", latin: true, weight: 2 },
+            { text: "Men seni sevaman", latin: true, weight: 1 },
+            { text: "Kuyayki", latin: true, weight: 1 }
+          ],
+          // Zone 1 (00:11–00:15): Europe ("Je t'aime", "Ich liebe dich", "Ti amo", "Ik hou van jou")
+          [
+            { text: "Je t'aime", latin: true, weight: 5 },
+            { text: "Ich liebe dich", latin: true, weight: 4 },
+            { text: "Ti amo", latin: true, weight: 3 },
+            { text: "Ik hou van jou", latin: true, weight: 2 },
+            { text: "Kocham cię", latin: true, weight: 1 },
+            { text: "Seni seviyorum", latin: true, weight: 1 },
+            { text: "Я тебя люблю", latin: false, weight: 1 },
+            { text: "Men seni sevaman", latin: true, weight: 1 }
+          ],
+          // Zone 2 (00:15–00:19): South & East Asia (Kannada, Malayalam, Tamil, Telugu, Hindi, Marathi, CJK)
+          [
+            { text: "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", latin: false, weight: 3 },
+            { text: "నేను నిన్ను ప్రేమిస్తున్నాను", latin: false, weight: 3 },
+            { text: "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", latin: false, weight: 3 },
+            { text: "நான் உன்னைக் காதலிக்கிறேன்", latin: false, weight: 3 },
+            { text: "मैं तुमसे प्यार करता हूँ", latin: false, weight: 3 },
+            { text: "माझं तुझ्यावर प्रेम आहे", latin: false, weight: 3 },
+            { text: "আমি তোমায় ভালোবাসি", latin: false, weight: 1 },
+            { text: "我爱你", latin: false, weight: 1 },
+            { text: "愛してる", latin: false, weight: 1 },
+            { text: "사랑해", latin: false, weight: 1 }
+          ]
+        ];
 
-        for (const feat of features) {
-          const geom = feat.geometry;
-          if (!geom) continue;
-          const polygons = geom.type === 'Polygon'
-            ? [geom.coordinates]
-            : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+        const PALETTE = [
+          "#ff9fc7", "#f57eb0", "#df6ca0", "#ffd5e7",
+          "#ea72a9", "#cc6298", "#ffb8d5", "#ffeaf2"
+        ];
 
-          for (const poly of polygons) {
-            if (!poly || !poly.length) continue;
-
-            // Unwrap longitudes sequentially inside each ring to prevent antimeridian streaks
-            const unwrappedRings = [];
-            let minLon = Infinity;
-            let maxLon = -Infinity;
-
-            for (const ring of poly) {
-              if (!ring || ring.length < 3) continue;
-              const uRing = [];
-              let prevLon = ring[0][0];
-              uRing.push([prevLon, ring[0][1]]);
-              if (prevLon < minLon) minLon = prevLon;
-              if (prevLon > maxLon) maxLon = prevLon;
-
-              for (let i = 1; i < ring.length; i++) {
-                let lon = ring[i][0];
-                const lat = ring[i][1];
-                while (lon - prevLon > 180) lon -= 360;
-                while (lon - prevLon < -180) lon += 360;
-                prevLon = lon;
-                uRing.push([lon, lat]);
-                if (lon < minLon) minLon = lon;
-                if (lon > maxLon) maxLon = lon;
-              }
-              unwrappedRings.push(uRing);
-            }
-
-            if (!unwrappedRings.length) continue;
-
-            // Special handling for full-longitude polar band (Antarctica)
-            if (maxLon - minLon > 300) {
-              ctx.beginPath();
-              for (const uRing of unwrappedRings) {
-                const startX = ((uRing[0][0] + 180) / 360) * W;
-                const startY = ((90 - uRing[0][1]) / 180) * H;
-                ctx.moveTo(startX, startY);
-                for (let i = 1; i < uRing.length; i++) {
-                  const x = ((uRing[i][0] + 180) / 360) * W;
-                  const y = ((90 - uRing[i][1]) / 180) * H;
-                  ctx.lineTo(x, y);
-                }
-                const lastX = ((uRing[uRing.length - 1][0] + 180) / 360) * W;
-                ctx.lineTo(lastX, H);
-                ctx.lineTo(startX, H);
-                ctx.closePath();
-              }
-              ctx.fill('evenodd');
-              continue;
-            }
-
-            const shifts = [0];
-            if (maxLon > 180) shifts.push(-360);
-            if (minLon < -180) shifts.push(360);
-
-            for (const s of shifts) {
-              ctx.beginPath();
-              for (const uRing of unwrappedRings) {
-                for (let i = 0; i < uRing.length; i++) {
-                  const x = ((uRing[i][0] + s + 180) / 360) * W;
-                  const y = ((90 - uRing[i][1]) / 180) * H;
-                  if (i === 0) ctx.moveTo(x, y);
-                  else ctx.lineTo(x, y);
-                }
-                ctx.closePath();
-              }
-              ctx.fill('evenodd');
-            }
-          }
-        }
-      }
-
-      async function createLandMask() {
-        const maskCanvas = document.createElement('canvas');
-        maskCanvas.width = MW;
-        maskCanvas.height = MH;
-        const mctx = maskCanvas.getContext('2d');
-        mctx.clearRect(0, 0, MW, MH);
-
-        try {
-          if (typeof topojson !== 'undefined') {
-            const ctrl = new AbortController();
-            const tid = setTimeout(() => ctrl.abort(), 4500);
-            const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/land-110m.json', { signal: ctrl.signal });
-            clearTimeout(tid);
-            if (!res.ok) throw new Error('Network error');
-            const topology = await res.json();
-            const land = topojson.feature(topology, topology.objects.land);
-            const features = land.type === 'FeatureCollection' ? land.features : [land];
-            drawGeoFeatures(mctx, features, MW, MH);
-          } else {
-            drawFallbackContinents(mctx, MW, MH);
-          }
-        } catch (err) {
-          mctx.clearRect(0, 0, MW, MH);
-          drawFallbackContinents(mctx, MW, MH);
-        }
-
-        return maskCanvas;
-      }
-
-      // ──────────────────────────────────────────────────────────────
-      // 7. BUILD GLOBE DOTS + MASKED MULTILINGUAL WORD TEXTURE
-      // ──────────────────────────────────────────────────────────────
-      function buildGlobeLayers(maskCanvas) {
-        const mctx = maskCanvas.getContext('2d');
-        const imgData = mctx.getImageData(0, 0, MW, MH).data;
-
-        // A) Uniformly sampled land particle cloud (matching SphereGeometry UVs)
-        const MAX_DOTS = 19000;
-        const pos = [];
-        const colors = [];
-        const sizes = [];
-        const reveals = [];
-        const phases = [];
-
-        const cA = new THREE.Color('#ff7eb5');
-        const cB = new THREE.Color('#c85a90');
-        const cC = new THREE.Color('#ffe0ee');
-
-        let attempts = 0;
-        while (pos.length / 3 < MAX_DOTS && attempts < MAX_DOTS * 14) {
-          attempts++;
-          const u = Math.random();
-          const pyNorm = Math.random();
-          const theta = pyNorm * Math.PI;
-          // Sine weighting prevents pole clumping
-          if (Math.random() > Math.sin(theta)) continue;
-
-          const px = Math.min(MW - 1, Math.floor(u * MW));
-          const py = Math.min(MH - 1, Math.floor(pyNorm * MH));
-          if (imgData[(py * MW + px) * 4 + 3] < 120) continue;
-
-          const phi = u * Math.PI * 2;
-          const r = GLOBE_R + 0.008 + Math.random() * 0.015;
-          const x = -r * Math.cos(phi) * Math.sin(theta);
-          const y = r * Math.cos(theta);
-          const z = r * Math.sin(phi) * Math.sin(theta);
-
-          pos.push(x, y, z);
-
-          const mixPick = Math.random();
-          const c = mixPick < 0.55 ? cA : (mixPick < 0.85 ? cB : cC);
-          colors.push(c.r, c.g, c.b);
-          sizes.push(1.0 + Math.random() * 1.9);
-          // Smooth geographic reveal wave across longitude + slight noise
-          reveals.push(Math.min(1, Math.max(0, (u * 0.65 + Math.random() * 0.35))));
-          phases.push(Math.random() * Math.PI * 2);
-        }
-
-        const pGeo = new THREE.BufferGeometry();
-        pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        pGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
-        pGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
-        pGeo.setAttribute('aReveal', new THREE.Float32BufferAttribute(reveals, 1));
-        pGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
-
-        landPointsMat = new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          fog: false,
-          uniforms: {
-            uTime: { value: 0 },
-            uProgress: { value: 0 },
-            uAlpha: { value: 1.0 },
-            uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }
-          },
-          vertexShader: `
-            attribute vec3 aColor;
-            attribute float aSize;
-            attribute float aReveal;
-            attribute float aPhase;
-            uniform float uTime;
-            uniform float uProgress;
-            uniform float uPixelRatio;
-            varying vec3 vColor;
-            varying float vVis;
-            void main() {
-              vec4 mv = modelViewMatrix * vec4(position, 1.0);
-              gl_PointSize = clamp(aSize * uPixelRatio * (11.5 / max(-mv.z, 1.2)), 1.0, 9.0);
-              float wave = smoothstep(aReveal - 0.14, aReveal + 0.04, uProgress);
-              float twinkle = 0.72 + 0.28 * sin(uTime * 2.2 + aPhase);
-              vVis = (0.32 + 0.68 * wave) * twinkle;
-              vColor = aColor;
-              gl_Position = projectionMatrix * mv;
-            }
-          `,
-          fragmentShader: `
-            uniform float uAlpha;
-            varying vec3 vColor;
-            varying float vVis;
-            void main() {
-              float d = length(gl_PointCoord - vec2(0.5));
-              if (d > 0.5) discard;
-              float core = smoothstep(0.5, 0.08, d);
-              float a = core * vVis * uAlpha * 0.78;
-              gl_FragColor = vec4(vColor * a, a);
-            }
-          `
-        });
-
-        landPointsMesh = new THREE.Points(pGeo, landPointsMat);
-        globeGroup.add(landPointsMesh);
-
-        // B) Razor-sharp multilingual micro-text canvas masked inside continents
-        const texW = maxTexSize >= 4096 ? 4096 : 2048;
-        const texH = texW / 2;
-        const wCanvas = document.createElement('canvas');
-        wCanvas.width = texW;
-        wCanvas.height = texH;
-        const wctx = wCanvas.getContext('2d');
-        wctx.clearRect(0, 0, texW, texH);
-
-        // Subtle pink base wash inside continents so landmass silhouette glows softly
-        wctx.fillStyle = 'rgba(182, 62, 118, 0.28)';
-        wctx.fillRect(0, 0, texW, texH);
-
-        const rowCount = texW >= 4096 ? 120 : 84;
-        const rowH = texH / rowCount;
-        const fSize = Math.max(8, Math.round(rowH * 0.76));
-
-        for (let r = 0; r < rowCount; r++) {
-          const y = (r + 0.55) * rowH;
-          let x = (r % 2) * (fSize * 2);
-          while (x < texW) {
-            const item = LANGUAGES[(Math.floor(Math.random() * LANGUAGES.length) + r) % LANGUAGES.length];
-            wctx.font = item.latin
-              ? `italic 600 ${fSize}px "Cormorant Garamond", Georgia, serif`
-              : `600 ${Math.max(7, fSize - 2)}px "Segoe UI", "Noto Sans", system-ui, sans-serif`;
-            const tw = wctx.measureText(item.text).width;
-            wctx.fillStyle = PALETTE[Math.floor(Math.random() * PALETTE.length)];
-            wctx.globalAlpha = 0.65 + Math.random() * 0.35;
-            wctx.fillText(item.text, x, y);
-            x += tw + Math.max(8, fSize * 0.85);
-          }
-        }
-        wctx.globalAlpha = 1.0;
-
-        // Clip strictly to land silhouettes using destination-in
-        wctx.globalCompositeOperation = 'destination-in';
-        wctx.drawImage(maskCanvas, 0, 0, texW, texH);
-        wctx.globalCompositeOperation = 'source-over';
-
-        const wordTex = new THREE.CanvasTexture(wCanvas);
-        wordTex.anisotropy = maxAniso;
-        wordTex.needsUpdate = true;
-
-        wordsMat = new THREE.MeshBasicMaterial({
-          map: wordTex,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          fog: false
-        });
-        wordsMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(GLOBE_R + 0.004, 64, 64),
-          wordsMat
-        );
-        globeGroup.add(wordsMesh);
-      }
-
-      // ──────────────────────────────────────────────────────────────
-      // 8. INTERACTIVE DRAG / TOUCH ROTATION ON GLOBE
-      // ──────────────────────────────────────────────────────────────
-      let isDragging = false;
-      let prevPX = 0;
-      let prevPY = 0;
-      let dragVelX = 0;
-      let dragVelY = 0;
-      let userRotX = 0.14;
-      let userRotY = 0;
-
-      canvas.addEventListener('pointerdown', (e) => {
-        isDragging = true;
-        prevPX = e.clientX;
-        prevPY = e.clientY;
-        dragVelX = 0;
-        dragVelY = 0;
-      });
-      window.addEventListener('pointermove', (e) => {
-        if (!isDragging) return;
-        const dx = e.clientX - prevPX;
-        const dy = e.clientY - prevPY;
-        prevPX = e.clientX;
-        prevPY = e.clientY;
-        dragVelY = dx * 0.0045;
-        dragVelX = dy * 0.0032;
-        userRotY += dragVelY;
-        userRotX = Math.max(-0.9, Math.min(0.9, userRotX + dragVelX));
-      });
-      ['pointerup', 'pointercancel'].forEach((type) => {
-        window.addEventListener(type, () => { isDragging = false; });
-      });
-
-      // ──────────────────────────────────────────────────────────────
-      // 9. TIMELINE & DOM CONTROLS (exact 25-second arc)
-      // ──────────────────────────────────────────────────────────────
-      const DURATION = 25.0;
-      const sentencesEl = document.getElementById('sentences-val');
-      const languagesEl = document.getElementById('languages-val');
-      const timerEl = document.getElementById('timer');
-      const quoteEl = document.getElementById('quote-overlay');
-      const ctaBtn = document.getElementById('cta-btn');
-      const phaseBtns = Array.from(document.querySelectorAll('.phase-btn'));
-
-      let elapsed = 0;
-      let autoRotY = -1.35; // Starts framing Atlantic, Europe, Africa & Americas
-      let lastTime = performance.now();
-      let lastFormattedSec = -1;
-
-      function easeInOutCubic(t) {
-        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      }
-      function easeOutCubic(t) {
-        return 1 - Math.pow(1 - t, 3);
-      }
-      function clamp01(v) {
-        return Math.max(0, Math.min(1, v));
-      }
-
-      function jumpTo(t) {
-        hidePerson();
-        elapsed = Math.max(0, Math.min(DURATION, t));
-        lastFormattedSec = -1;
-        if (t < 19.5) {
-          quoteEl.classList.remove('visible');
-          ctaBtn.classList.remove('visible');
-        }
-      }
-
-      phaseBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          jumpTo(parseFloat(btn.dataset.time));
-        });
-      });
-
-      ctaBtn.addEventListener('click', () => {
-        autoRotY = -1.35;
-        jumpTo(0);
-      });
-
-      function setActivePhase(name) {
-        phaseBtns.forEach((b) => b.classList.toggle('active', b.textContent.trim() === name));
-      }
-
-      function updateTimeline(t, dt) {
-        // Phase labels
-        if (t < 2.2) setActivePhase('land');
-        else if (t < 7.8) setActivePhase('words');
-        else if (t < 19.5) setActivePhase('fly-in');
-        else setActivePhase('quote');
-
-        typeCode(t);
-
-        // Timer display
-        const sec = Math.min(25, Math.floor(t));
-        if (sec !== lastFormattedSec) {
-          lastFormattedSec = sec;
-          timerEl.textContent = '00:' + String(sec).padStart(2, '0');
-        }
-
-        // Counters (0 -> 23,733 sentences, 0 -> 189 languages by t = 7.4s)
-        const countP = easeOutCubic(clamp01(t / 7.4));
-        const sentVal = Math.round(countP * 23733);
-        const langVal = Math.min(189, Math.max(t > 0.1 ? 1 : 0, Math.round(Math.pow(countP, 1.35) * 189)));
-        sentencesEl.textContent = sentVal.toLocaleString('en-US');
-        languagesEl.textContent = String(langVal);
-
-        // Smooth globe rotation + drag inertia
-        if (!isDragging && !talking) {
-          autoRotY += dt * 0.16;
-          dragVelX *= 0.94;
-          dragVelY *= 0.94;
-          userRotY += dragVelY;
-          userRotX = Math.max(-0.9, Math.min(0.9, userRotX + dragVelX));
-        }
-        globeGroup.rotation.y = autoRotY + userRotY;
-        globeGroup.rotation.x = userRotX;
-
-        // Globe visibility & transition into fly-in
-        const baseZ = getBaseCameraZ();
-        const zoomInP = easeInOutCubic(clamp01((t - 7.1) / 1.4));
-        const globeFade = 1.0 - easeInOutCubic(clamp01((t - 7.35) / 1.05));
-        const wordReveal = easeInOutCubic(clamp01((t - 1.6) / 3.8));
-
-        const back = easeInOutCubic(clamp01((t - 18.8) / 1.2));
-        const alpha = Math.max(globeFade, back);
-        const showGlobe = alpha > 0.005;
-        globeGroup.position.y = back * 0.55;
-        globeGroup.visible = showGlobe;
-
-        if (showGlobe) {
-          const s = 1.0 + zoomInP * (1 - back) * 0.85;
-          globeGroup.scale.set(s, s, s);
-          innerMat.uniforms.uAlpha.value = alpha;
-          innerMat.depthWrite = alpha > 0.92;
-          rimMat.uniforms.uAlpha.value = alpha;
-          rimMat.uniforms.uPulse.value = t * 0.65;
-          haloMat.uniforms.uAlpha.value = alpha;
-
-          if (landPointsMat) {
-            landPointsMat.uniforms.uTime.value = t;
-            landPointsMat.uniforms.uProgress.value = clamp01(t / 6.8);
-            landPointsMat.uniforms.uAlpha.value = alpha * (1.0 - wordReveal * 0.25);
-          }
-          if (wordsMat) {
-            wordsMat.opacity = alpha * wordReveal * 0.96;
-          }
-        }
-
-        // Camera & curved text fly-in choreography
-        // Blend smoothly from the globe zoom into the aerial glide (no jump cut)
-        const mix = easeInOutCubic(clamp01((t - 7.6) / 1.6)) * (1 - back);
-        const ft = Math.max(0, t - 8.4);
-        const lerp = THREE.MathUtils.lerp;
-        camera.position.set(
-          lerp(0, Math.sin(ft * 0.35) * 0.55, mix),
-          lerp(0, 1.38 + Math.cos(ft * 0.28) * 0.09, mix),
-          lerp(lerp(baseZ, 3.8, zoomInP * (1 - back)), 3.75 + Math.sin(ft * 0.22) * 0.14, mix)
-        );
-        camera.lookAt(
-          lerp(0, Math.sin(ft * 0.24) * 0.35, mix),
-          lerp(0, -0.25, mix),
-          lerp(0, -3.4, mix)
-        );
-
-        // 3 regional fly-in sweeps (8.0 -> 19.6)
-        const flyOverall = clamp01((t - 7.7) / 0.9) * (1.0 - easeInOutCubic(clamp01((t - 18.8) / 1.1)));
-        const zWeights = [0, 0, 0];
-        if (t >= 7.5 && t <= 20.1) {
-          // Zone 0: 7.7..12.1  | Zone 1: 11.4..16.0 | Zone 2: 15.2..19.9
-          zWeights[0] = clamp01(1.0 - (t - 11.2) / 1.1);
-          const z1In = clamp01((t - 11.2) / 1.1);
-          const z1Out = 1.0 - clamp01((t - 15.1) / 1.1);
-          zWeights[1] = z1In * z1Out;
-          zWeights[2] = clamp01((t - 15.1) / 1.1);
-        }
-
-        for (let i = 0; i < flySheets.length; i++) {
-          const sh = flySheets[i];
-          const op = flyOverall * zWeights[i];
-          sh.mat.opacity = op;
-          sh.mesh.visible = op > 0.008;
-          if (sh.mesh.visible) {
-            sh.tex.offset.y = (sh.tex.offset.y + dt * 0.032) % 1;
-            sh.mesh.position.x = Math.sin(t * 0.21 + i * 1.4) * 0.45;
-          }
-        }
-
-        // Ambient stardust gets softer and dreamier in quote phase
-        dustMat.uniforms.uTime.value = t;
-        dustMat.uniforms.uAlpha.value = t >= 19.0 ? 0.65 : (t >= 8.0 ? 0.42 : 0.48);
-
-        // Quote overlay & CTA button
-        if (t >= 19.85) {
-          quoteEl.classList.add('visible');
-        } else {
-          quoteEl.classList.remove('visible');
-        }
-        if (t >= 22.1) {
-          ctaBtn.classList.add('visible');
-        } else {
-          ctaBtn.classList.remove('visible');
-        }
-      }
-
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min((now - lastTime) * 0.001, 0.05);
-        lastTime = now;
-
-        if (!talking && elapsed < DURATION) {
-          elapsed = Math.min(DURATION, elapsed + dt);
-        }
-        updateTimeline(elapsed, dt);
-        renderer.render(scene, camera);
-        placePerson();
-      }
-
-      window.addEventListener('resize', () => {
-        const w = win.clientWidth;
-        const h = win.clientHeight;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setSize(w, h);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        dustMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
-        if (landPointsMat) {
-          landPointsMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
-        }
-      });
-
-
-      // ── TAP ANYWHERE: a person appears and says it in the local language ──
-      // phrase | language | speech code | countries
-      const LOCAL = `I love you|English|en-US|United States of America,Canada,United Kingdom,Ireland,Australia,New Zealand,Jamaica,Bahamas,Belize,Guyana,Trinidad and Tobago,Liberia,Sierra Leone,Ghana,Gambia,Nigeria,Cameroon,Uganda,Zambia,Zimbabwe,Malawi,Botswana,Namibia,Fiji,Solomon Is.,Vanuatu,Papua New Guinea,Falkland Is.,S. Sudan,Antarctica
-Te amo|Spanish|es-ES|Spain,Mexico,Argentina,Chile,Colombia,Peru,Venezuela,Ecuador,Bolivia,Paraguay,Uruguay,Cuba,Dominican Rep.,Puerto Rico,Guatemala,Honduras,El Salvador,Nicaragua,Costa Rica,Panama,Eq. Guinea
+        // Country lookup table for interactive globe taps (includes Natural Earth aliases)
+        const LOCAL = `I love you|English|en-US|United States of America,Canada,United Kingdom,Ireland,Australia,New Zealand,Jamaica,Bahamas,Belize,Guyana,Trinidad and Tobago,Liberia,Sierra Leone,Ghana,Gambia,Nigeria,Cameroon,Uganda,Zambia,Zimbabwe,Malawi,Botswana,Namibia,Fiji,Solomon Is.,Vanuatu,Papua New Guinea,Falkland Is.,S. Sudan,South Sudan,Antarctica
+Te amo|Spanish|es-ES|Spain,Mexico,Argentina,Chile,Colombia,Peru,Venezuela,Ecuador,Bolivia,Paraguay,Uruguay,Cuba,Dominican Rep.,Puerto Rico,Guatemala,Honduras,El Salvador,Nicaragua,Costa Rica,Panama,Eq. Guinea,Equatorial Guinea
 Eu te amo|Portuguese|pt-BR|Brazil,Portugal,Angola,Mozambique,Guinea-Bissau,Timor-Leste
-Je t'aime|French|fr-FR|France,Belgium,Haiti,Senegal,Mali,Niger,Chad,Guinea,Côte d'Ivoire,Burkina Faso,Benin,Togo,Gabon,Congo,Dem. Rep. Congo,Djibouti,Central African Rep.,Luxembourg,New Caledonia,Fr. S. Antarctic Lands
+Je t'aime|French|fr-FR|France,Belgium,Haiti,Senegal,Mali,Niger,Chad,Guinea,Côte d'Ivoire,Burkina Faso,Benin,Togo,Gabon,Congo,Dem. Rep. Congo,Democratic Republic of the Congo,Djibouti,Central African Rep.,Luxembourg,New Caledonia,Fr. S. Antarctic Lands
 Men seni sevaman|Uzbek|uz-UZ|Uzbekistan
 Мен сені жақсы көремін|Kazakh|kk-KZ|Kazakhstan
 Мен сени сүйөм|Kyrgyz|ky-KG|Kyrgyzstan
@@ -1422,7 +884,7 @@ Ich liebe dich|German|de-DE|Germany,Austria,Switzerland
 Ti amo|Italian|it-IT|Italy
 Ik hou van jou|Dutch|nl-NL|Netherlands,Suriname
 Kocham cię|Polish|pl-PL|Poland
-Miluji tě|Czech|cs-CZ|Czechia
+Miluji tě|Czech|cs-CZ|Czechia,Czech Republic
 Ľúbim ťa|Slovak|sk-SK|Slovakia
 Szeretlek|Hungarian|hu-HU|Hungary
 Te iubesc|Romanian|ro-RO|Romania,Moldova
@@ -1431,7 +893,7 @@ Te iubesc|Romanian|ro-RO|Romania,Moldova
 Volim te|Croatian|hr-HR|Croatia,Bosnia and Herz.
 Ljubim te|Slovene|sl-SI|Slovenia
 Të dua|Albanian|sq-AL|Albania
-Те сакам|Macedonian|mk-MK|Macedonia
+Те сакам|Macedonian|mk-MK|Macedonia,North Macedonia
 Σ' αγαπώ|Greek|el-GR|Greece,Cyprus
 Jag älskar dig|Swedish|sv-SE|Sweden
 Jeg elsker deg|Norwegian|nb-NO|Norway
@@ -1473,137 +935,1340 @@ Tiako ianao|Malagasy|mg-MG|Madagascar
 Ek het jou lief|Afrikaans|af-ZA|South Africa
 Ndagukunda|Kinyarwanda|rw-RW|Rwanda,Burundi
 Kea u rata|Sesotho|st-LS|Lesotho
-Ngiyakutsandza|Swazi|ss-SZ|eSwatini
+Ngiyakutsandza|Swazi|ss-SZ|eSwatini,Swaziland
 ኣፍቅረካ|Tigrinya|ti-ER|Eritrea`
-        .split('\n').map((l) => { const [text, lang, code, c] = l.split('|'); return { text, lang, code, countries: c.split(',') }; });
+          .split('\n')
+          .map((line) => {
+            const [text, lang, code, c] = line.split('|');
+            return { text, lang, code, countries: c.split(',') };
+          });
 
-      let countries = [];
-      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')
-        .then((r) => r.json())
-        .then((j) => { countries = topojson.feature(j, j.objects.countries).features; })
-        .catch(() => {});
+        // Pre-warm speechSynthesis voices (fixes empty list on first tap in Chrome/Safari)
+        let speechVoices = [];
+        if (window.speechSynthesis) {
+          const refreshVoices = () => { speechVoices = speechSynthesis.getVoices() || []; };
+          refreshVoices();
+          if (typeof speechSynthesis.addEventListener === 'function') {
+            speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+          }
+        }
 
-      const polysOf = (f) => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-      const wrap = (d) => ((d + 540) % 360) - 180;
+        // ──────────────────────────────────────────────────────────────
+        // 2. THREE.JS SCENE SETUP (bound cleanly to #stage)
+        // ──────────────────────────────────────────────────────────────
+        const stage = document.getElementById('stage');
+        const canvas = document.getElementById('scene');
 
-      // Country under the point, or the nearest coast when the tap is on water
-      function findCountry(lon, lat) {
-        let near = null, best = Infinity;
-        for (const f of countries) {
-          for (const poly of polysOf(f)) {
-            let inside = false;
-            for (const ring of poly) {
-              for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-                const x1 = wrap(ring[i][0] - lon), y1 = ring[i][1];
-                const x2 = wrap(ring[j][0] - lon), y2 = ring[j][1];
-                if (Math.abs(x1 - x2) < 180 && (y1 > lat) !== (y2 > lat) &&
-                    x1 + (x2 - x1) * (lat - y1) / (y2 - y1) > 0) inside = !inside;
-                const d = Math.hypot(x1 * Math.cos(lat * Math.PI / 180), y1 - lat);
-                if (d < best) { best = d; near = f; }
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: true,
+          powerPreference: 'high-performance'
+        });
+
+        const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+        const stageW = () => Math.max(1, stage.clientWidth || window.innerWidth);
+        const stageH = () => Math.max(1, stage.clientHeight || window.innerHeight);
+
+        renderer.setPixelRatio(getPixelRatio());
+        renderer.setSize(stageW(), stageH(), false);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(44, stageW() / stageH(), 0.1, 80);
+
+        const maxTexSize = renderer.capabilities.maxTextureSize || 2048;
+        const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+
+        function getBaseCameraZ() {
+          const aspect = stageW() / stageH();
+          if (aspect < 0.78) return 7.4;
+          if (aspect < 1.05) return 6.4;
+          return 5.85;
+        }
+
+        function getDotScale() {
+          // Keeps particle dots lush and equal in perceived size across phone & desktop
+          return Math.max(0.85, Math.min(1.45, Math.min(stageW(), stageH()) / 390));
+        }
+
+        // ──────────────────────────────────────────────────────────────
+        // 3. GLOBE GROUP (INNER CORE, SHARP RIM, OUTER HALO, DOTS, WORDS)
+        // ──────────────────────────────────────────────────────────────
+        const globeGroup = new THREE.Group();
+        scene.add(globeGroup);
+
+        const GLOBE_R = 2.0;
+
+        // Deep plum-black inner core with subtle inner rose Fresnel glow
+        const innerMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: true,
+          uniforms: { uAlpha: { value: 1.0 } },
+          vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vViewPos;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vViewPos = -mv.xyz;
+              vNormal = normalize(normalMatrix * normal);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha;
+            varying vec3 vNormal;
+            varying vec3 vViewPos;
+            void main() {
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(vViewPos);
+              float ndv = max(dot(N, V), 0.0);
+              float innerGlow = pow(max(1.0 - ndv, 0.0), 2.7);
+              float crispEdge = pow(max(1.0 - ndv, 0.0), 7.5);
+              vec3 base = vec3(0.048, 0.008, 0.025);
+              vec3 midCol = vec3(0.56, 0.14, 0.34);
+              vec3 rimCol = vec3(1.0, 0.56, 0.78);
+              vec3 col = mix(base, midCol, innerGlow * 0.62) + rimCol * crispEdge * 0.55;
+              gl_FragColor = vec4(col, uAlpha);
+            }
+          `
+        });
+        const innerSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(GLOBE_R - 0.012, 64, 64),
+          innerMat
+        );
+        globeGroup.add(innerSphere);
+
+        // Razor-sharp glowing magenta outline ring hugging the planet silhouette
+        const rimMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.FrontSide,
+          uniforms: {
+            uAlpha: { value: 1.0 },
+            uPulse: { value: 0.0 }
+          },
+          vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vViewPos;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vViewPos = -mv.xyz;
+              vNormal = normalize(normalMatrix * normal);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha;
+            uniform float uPulse;
+            varying vec3 vNormal;
+            varying vec3 vViewPos;
+            void main() {
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(vViewPos);
+              float ndv = max(dot(N, V), 0.0);
+              float ring = pow(max(1.0 - ndv, 0.0), 5.2);
+              float shimmer = 0.84 + 0.16 * sin(N.x * 1.8 - N.y * 1.5 + uPulse);
+              vec3 col = mix(vec3(0.88, 0.24, 0.54), vec3(1.0, 0.76, 0.88), ring);
+              float a = ring * shimmer * 0.78 * uAlpha;
+              gl_FragColor = vec4(col, a);
+            }
+          `
+        });
+        const rimMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(GLOBE_R + 0.022, 64, 64),
+          rimMat
+        );
+        globeGroup.add(rimMesh);
+
+        // Soft outer pink atmospheric halo (BackSide fades cleanly to zero)
+        const haloMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.BackSide,
+          uniforms: { uAlpha: { value: 1.0 } },
+          vertexShader: `
+            varying vec3 vNormal;
+            varying vec3 vViewPos;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vViewPos = -mv.xyz;
+              vNormal = normalize(normalMatrix * normal);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha;
+            varying vec3 vNormal;
+            varying vec3 vViewPos;
+            void main() {
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(vViewPos);
+              float ndv = max(dot(-N, V), 0.0);
+              float glow = pow(ndv, 4.4);
+              vec3 col = vec3(0.95, 0.30, 0.60);
+              float a = glow * 0.40 * uAlpha;
+              gl_FragColor = vec4(col, a);
+            }
+          `
+        });
+        const haloSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(GLOBE_R + 0.56, 64, 64),
+          haloMat
+        );
+        globeGroup.add(haloSphere);
+
+        let landPointsMat = null;
+        let wordsMat = null;
+
+        // ──────────────────────────────────────────────────────────────
+        // 4. AMBIENT STARDUST / BOKEH (all phases + dreamy quote backdrop)
+        // ──────────────────────────────────────────────────────────────
+        const DUST_COUNT = 320;
+        const dustPositions = new Float32Array(DUST_COUNT * 3);
+        const dustSizes = new Float32Array(DUST_COUNT);
+        const dustPhases = new Float32Array(DUST_COUNT);
+        const dustSpeeds = new Float32Array(DUST_COUNT);
+
+        for (let i = 0; i < DUST_COUNT; i++) {
+          dustPositions[i * 3] = (Math.random() - 0.5) * 16;
+          dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+          dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 11 - 1.5;
+          dustSizes[i] = 1.6 + Math.random() * 4.8;
+          dustPhases[i] = Math.random() * Math.PI * 2;
+          dustSpeeds[i] = 0.25 + Math.random() * 0.6;
+        }
+
+        const dustGeo = new THREE.BufferGeometry();
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+        dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dustSizes, 1));
+        dustGeo.setAttribute('aPhase', new THREE.BufferAttribute(dustPhases, 1));
+        dustGeo.setAttribute('aSpeed', new THREE.BufferAttribute(dustSpeeds, 1));
+
+        const dustMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uTime: { value: 0 },
+            uAlpha: { value: 0.44 },
+            uPixelRatio: { value: getPixelRatio() },
+            uDotScale: { value: getDotScale() }
+          },
+          vertexShader: `
+            attribute float aSize;
+            attribute float aPhase;
+            attribute float aSpeed;
+            uniform float uTime;
+            uniform float uPixelRatio;
+            uniform float uDotScale;
+            varying float vTwinkle;
+            void main() {
+              vec3 p = position;
+              p.y += sin(uTime * aSpeed + aPhase) * 0.22;
+              p.x += cos(uTime * aSpeed * 0.6 + aPhase) * 0.14;
+              vec4 mv = modelViewMatrix * vec4(p, 1.0);
+              gl_PointSize = clamp(aSize * uPixelRatio * uDotScale * (14.5 / max(-mv.z, 1.2)), 1.5, 16.0);
+              vTwinkle = 0.35 + 0.65 * sin(uTime * (1.2 + aSpeed) + aPhase);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha;
+            varying float vTwinkle;
+            void main() {
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5) discard;
+              float soft = smoothstep(0.5, 0.05, d);
+              vec3 col = mix(vec3(0.88, 0.32, 0.60), vec3(1.0, 0.85, 0.92), soft);
+              float a = soft * vTwinkle * uAlpha * 0.78;
+              gl_FragColor = vec4(col, a);
+            }
+          `
+        });
+        const dustPoints = new THREE.Points(dustGeo, dustMat);
+        dustPoints.renderOrder = 20;
+        scene.add(dustPoints);
+
+        // Soft glowing nebula backdrop shown delicately during quote phase (matches video 00:20–00:24)
+        const quoteGlowMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          uniforms: { uAlpha: { value: 0.0 } },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uAlpha;
+            varying vec2 vUv;
+            void main() {
+              float d = length(vUv - vec2(0.5, 0.52));
+              float haze = smoothstep(0.49, 0.08, d);
+              float ring = exp(-pow((d - 0.24) * 10.5, 2.0)) * 0.22;
+              vec3 col = vec3(0.76, 0.22, 0.48) * (haze * 0.22 + ring);
+              gl_FragColor = vec4(col, uAlpha * 0.72);
+            }
+          `
+        });
+        const quoteGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), quoteGlowMat);
+        quoteGlowPlane.position.set(0, 0, -2.2);
+        quoteGlowPlane.renderOrder = 0;
+        quoteGlowPlane.visible = false;
+        scene.add(quoteGlowPlane);
+
+        // ──────────────────────────────────────────────────────────────
+        // 5. FLY-IN 3D CURVED HORIZON TEXT SHEETS (custom horizon-fog shader)
+        // ──────────────────────────────────────────────────────────────
+        const flyGroup = new THREE.Group();
+        scene.add(flyGroup);
+
+        function pickWeighted(pool) {
+          let total = 0;
+          for (let i = 0; i < pool.length; i++) total += pool[i].weight;
+          let r = Math.random() * total;
+          for (let i = 0; i < pool.length; i++) {
+            r -= pool[i].weight;
+            if (r <= 0) return pool[i];
+          }
+          return pool[0];
+        }
+
+        function buildFlySheetTexture(zoneIdx) {
+          const W = 2048;
+          const H = 1024;
+          const c = document.createElement('canvas');
+          c.width = W;
+          c.height = H;
+          const ctx = c.getContext('2d');
+          ctx.clearRect(0, 0, W, H);
+
+          // Tiny glowing dust stars interlaced behind text
+          for (let i = 0; i < 380; i++) {
+            ctx.fillStyle = `rgba(255, 165, 208, ${(0.08 + Math.random() * 0.26).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(Math.random() * W, Math.random() * H, 0.9 + Math.random() * 1.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const pool = FLY_ZONES[zoneIdx];
+          const rows = 13;
+          const rowH = H / rows;
+
+          for (let r = 0; r < rows; r++) {
+            const y = (r + 0.5) * rowH;
+            let x = 24 + (r % 3) * 34;
+
+            while (x < W - 80) {
+              const item = pickWeighted(pool);
+              const fontSize = item.latin ? 52 : 40;
+              ctx.font = item.latin
+                ? `italic 600 ${fontSize}px "Cormorant Garamond", Georgia, "Times New Roman", serif`
+                : `600 ${fontSize}px "Noto Sans", "Segoe UI", system-ui, sans-serif`;
+
+              const tw = ctx.measureText(item.text).width;
+              if (x + tw > W - 20 && x > 60) break;
+
+              const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+              const alpha = 0.68 + Math.random() * 0.32;
+
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              ctx.textBaseline = 'middle';
+              ctx.shadowColor = '#ff4f99';
+              ctx.shadowBlur = 18;
+              ctx.fillStyle = color;
+              ctx.fillText(item.text, x, y);
+
+              // Sharp luminous inner core matching video text glow
+              ctx.shadowBlur = 4;
+              ctx.fillStyle = Math.random() > 0.58 ? '#fff2f8' : color;
+              ctx.fillText(item.text, x, y);
+              ctx.restore();
+
+              x += tw + 38 + Math.random() * 34;
+            }
+          }
+
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = THREE.ClampToEdgeWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.anisotropy = maxAniso;
+          tex.needsUpdate = true;
+          return tex;
+        }
+
+        // Gently arching globe-horizon sheet curving down at edges and horizon
+        const curvedGeo = new THREE.PlaneGeometry(24, 18, 64, 48);
+        const posAttr = curvedGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          const px = posAttr.getX(i);
+          const py = posAttr.getY(i);
+          posAttr.setZ(i, -(px * px) * 0.015 - (py * py) * 0.018);
+        }
+        curvedGeo.computeVertexNormals();
+
+        const flySheets = [];
+        function createFlySheets() {
+          for (let z = 0; z < 3; z++) {
+            const tex = buildFlySheetTexture(z);
+            const mat = new THREE.ShaderMaterial({
+              transparent: true,
+              depthTest: false,
+              depthWrite: false,
+              uniforms: {
+                uMap: { value: tex },
+                uOpacity: { value: 0.0 },
+                uScroll: { value: 0.0 }
+              },
+              vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                  vUv = uv;
+                  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+              `,
+              fragmentShader: `
+                uniform sampler2D uMap;
+                uniform float uOpacity;
+                uniform float uScroll;
+                varying vec2 vUv;
+                void main() {
+                  vec2 uv = vec2(vUv.x, vUv.y + uScroll);
+                  vec4 tex = texture2D(uMap, uv);
+                  // Soft atmospheric horizon fog (top) + foreground/side edge feather
+                  float horizonFade = smoothstep(1.0, 0.56, vUv.y);
+                  float bottomFade = smoothstep(0.0, 0.14, vUv.y);
+                  float sideFade = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x);
+                  float mask = horizonFade * bottomFade * sideFade;
+                  float hazeAmt = pow(smoothstep(0.32, 0.96, vUv.y), 2.0) * 0.35;
+                  float a = clamp(tex.a * mask * uOpacity, 0.0, 1.0);
+                  vec3 col = mix(tex.rgb, vec3(1.0, 0.62, 0.82), 0.16 + hazeAmt);
+                  gl_FragColor = vec4(col, a);
+                }
+              `
+            });
+            const mesh = new THREE.Mesh(curvedGeo, mat);
+            mesh.rotation.x = -1.16;
+            mesh.position.set(0, -0.58, -1.65);
+            mesh.renderOrder = 5 + z;
+            mesh.visible = false;
+            flyGroup.add(mesh);
+            flySheets.push({ mesh, mat, scroll: z * 0.17 });
+          }
+        }
+
+        // ──────────────────────────────────────────────────────────────
+        // 6. SINGLE WORLD-ATLAS FETCH (seamless land mask + country tap data)
+        // ──────────────────────────────────────────────────────────────
+        const MW = 1024;
+        const MH = 512;
+        let countries = [];
+
+        function drawFallbackContinents(ctx, W, H) {
+          const polys = [
+            [[-168,66],[-150,70],[-125,70],[-96,68],[-80,62],[-65,58],[-55,47],[-68,44],[-75,35],[-81,25],[-84,30],[-97,26],[-96,19],[-88,21],[-84,10],[-78,8],[-82,9],[-88,13],[-94,16],[-105,20],[-112,28],[-117,32],[-124,42],[-130,54],[-142,60],[-160,56]],
+            [[-52,60],[-40,65],[-20,74],[-18,82],[-55,82],[-68,76],[-58,68]],
+            [[-78,10],[-68,12],[-60,8],[-50,0],[-35,-6],[-38,-14],[-42,-23],[-50,-28],[-56,-36],[-65,-42],[-67,-54],[-74,-52],[-73,-40],[-71,-28],[-72,-18],[-81,-5],[-78,2]],
+            [[-9,37],[-9,43],[-2,43],[0,46],[-5,48],[2,51],[8,54],[12,56],[10,59],[5,61],[12,66],[22,70],[32,68],[42,66],[58,68],[56,50],[44,48],[38,44],[28,42],[24,38],[18,40],[14,44],[10,44],[4,43],[-2,36]],
+            [[-17,15],[-12,26],[-6,36],[4,37],[11,36],[20,32],[32,31],[36,22],[42,12],[51,11],[44,2],[40,-10],[35,-24],[28,-33],[18,-34],[14,-22],[12,-10],[8,4],[-4,5],[-14,10]],
+            [[44,-25],[47,-14],[50,-15],[48,-24]],
+            [[30,42],[38,44],[46,48],[56,50],[58,68],[74,73],[102,75],[128,72],[152,70],[170,66],[164,58],[150,58],[140,52],[134,42],[128,36],[122,40],[118,32],[121,25],[114,22],[108,16],[104,8],[100,14],[94,18],[88,22],[80,8],[72,20],[66,25],[58,25],[52,26],[46,30],[36,36],[26,38]],
+            [[130,31],[136,35],[141,40],[145,44],[141,45],[138,38],[132,34]],
+            [[96,5],[104,-5],[106,-6],[100,0]],
+            [[106,-6],[115,-8],[114,-9],[106,-7]],
+            [[109,1],[118,4],[118,-3],[110,-3]],
+            [[120,18],[124,14],[126,6],[122,8],[121,15]],
+            [[114,-22],[122,-16],[132,-12],[142,-11],[146,-18],[153,-26],[150,-36],[140,-38],[130,-32],[115,-34],[113,-26]],
+            [[167,-46],[172,-41],[178,-37],[174,-35],[171,-43]]
+          ];
+          ctx.fillStyle = '#ffffff';
+          for (const p of polys) {
+            ctx.beginPath();
+            p.forEach(([lon, lat], idx) => {
+              const x = ((lon + 180) / 360) * W;
+              const y = ((90 - lat) / 180) * H;
+              if (idx === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        function drawGeoFeatures(ctx, features, W, H, strokeSeams) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.1;
+          ctx.lineJoin = 'round';
+
+          for (const feat of features) {
+            const geom = feat && feat.geometry;
+            if (!geom) continue;
+            const polygons = geom.type === 'Polygon'
+              ? [geom.coordinates]
+              : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+
+            for (const poly of polygons) {
+              if (!poly || !poly.length) continue;
+
+              const unwrappedRings = [];
+              let minLon = Infinity;
+              let maxLon = -Infinity;
+
+              for (const ring of poly) {
+                if (!ring || ring.length < 3) continue;
+                const uRing = [];
+                let prevLon = ring[0][0];
+                uRing.push([prevLon, ring[0][1]]);
+                if (prevLon < minLon) minLon = prevLon;
+                if (prevLon > maxLon) maxLon = prevLon;
+
+                for (let i = 1; i < ring.length; i++) {
+                  let lon = ring[i][0];
+                  const lat = ring[i][1];
+                  while (lon - prevLon > 180) lon -= 360;
+                  while (lon - prevLon < -180) lon += 360;
+                  prevLon = lon;
+                  uRing.push([lon, lat]);
+                  if (lon < minLon) minLon = lon;
+                  if (lon > maxLon) maxLon = lon;
+                }
+                unwrappedRings.push(uRing);
+              }
+
+              if (!unwrappedRings.length) continue;
+
+              if (maxLon - minLon > 300) {
+                ctx.beginPath();
+                for (const uRing of unwrappedRings) {
+                  const startX = ((uRing[0][0] + 180) / 360) * W;
+                  const startY = ((90 - uRing[0][1]) / 180) * H;
+                  ctx.moveTo(startX, startY);
+                  for (let i = 1; i < uRing.length; i++) {
+                    ctx.lineTo(((uRing[i][0] + 180) / 360) * W, ((90 - uRing[i][1]) / 180) * H);
+                  }
+                  const lastX = ((uRing[uRing.length - 1][0] + 180) / 360) * W;
+                  ctx.lineTo(lastX, H);
+                  ctx.lineTo(startX, H);
+                  ctx.closePath();
+                }
+                ctx.fill('evenodd');
+                continue;
+              }
+
+              const shifts = [0];
+              if (maxLon > 180) shifts.push(-360);
+              if (minLon < -180) shifts.push(360);
+
+              for (const s of shifts) {
+                ctx.beginPath();
+                for (const uRing of unwrappedRings) {
+                  for (let i = 0; i < uRing.length; i++) {
+                    const x = ((uRing[i][0] + s + 180) / 360) * W;
+                    const y = ((90 - uRing[i][1]) / 180) * H;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                  }
+                  ctx.closePath();
+                }
+                ctx.fill('evenodd');
+                if (strokeSeams) ctx.stroke();
               }
             }
-            if (inside) return f;
           }
         }
-        return near;
-      }
 
-      const person = document.getElementById('person');
-      const raycaster = new THREE.Raycaster();
-      const anchor = new THREE.Vector3();
-      let talking = false;
-      let talkTimer = 0;
-      let downX = 0, downY = 0;
+        async function loadWorldData() {
+          const maskCanvas = document.createElement('canvas');
+          maskCanvas.width = MW;
+          maskCanvas.height = MH;
+          const mctx = maskCanvas.getContext('2d');
+          mctx.clearRect(0, 0, MW, MH);
 
-      function hidePerson() {
-        talking = false;
-        clearTimeout(talkTimer);
-        person.style.display = 'none';
-        person.classList.remove('show');
-        if (window.speechSynthesis) speechSynthesis.cancel();
-      }
+          try {
+            if (typeof topojson !== 'undefined') {
+              const ctrl = new AbortController();
+              const tid = setTimeout(() => ctrl.abort(), 5000);
+              const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json', { signal: ctrl.signal });
+              clearTimeout(tid);
+              if (!res.ok) throw new Error('Network error');
+              const topology = await res.json();
 
-      function placePerson() {
-        if (!talking) return;
-        const v = globeGroup.localToWorld(anchor.clone()).project(camera);
-        const x = (v.x + 1) / 2 * win.clientWidth;
-        const y = (1 - v.y) / 2 * win.clientHeight;
-        // keep the figure and bubble fully on screen
-        const cx = Math.max(112, Math.min(win.clientWidth - 112, x));
-        const cy = Math.max(200, Math.min(win.clientHeight - 30, y));
-        person.style.left = cx + 'px';
-        person.style.top = cy + 'px';
-      }
+              // Extract countries once for tap hit-testing
+              countries = topojson.feature(topology, topology.objects.countries).features || [];
 
-      canvas.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
-      canvas.addEventListener('pointerup', (e) => {
-        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8 || !globeGroup.visible || !countries.length) return;
-        const box = canvas.getBoundingClientRect();
-        raycaster.setFromCamera({
-          x: (e.clientX - box.left) / box.width * 2 - 1,
-          y: 1 - (e.clientY - box.top) / box.height * 2
-        }, camera);
-        const hit = raycaster.intersectObject(innerSphere)[0];
-        if (!hit) { hidePerson(); return; }
-        const p = globeGroup.worldToLocal(hit.point.clone());
-        const lat = Math.asin(p.y / p.length()) * 180 / Math.PI;
-        const lon = ((Math.atan2(p.z, -p.x) * 180 / Math.PI + 360) % 360) - 180;
-        const country = findCountry(lon, lat);
-        const name = country.properties.name;
-        const item = LOCAL.find((l) => l.countries.includes(name)) || LOCAL[0];
+              // Dissolve country borders into seamless continents when topojson.merge is available
+              let drewSeamless = false;
+              if (typeof topojson.merge === 'function') {
+                try {
+                  const merged = {
+                    type: 'Feature',
+                    geometry: topojson.merge(topology, topology.objects.countries.geometries)
+                  };
+                  drawGeoFeatures(mctx, [merged], MW, MH, false);
+                  drewSeamless = true;
+                } catch (_) {
+                  drewSeamless = false;
+                }
+              }
+              if (!drewSeamless) {
+                mctx.clearRect(0, 0, MW, MH);
+                drawGeoFeatures(mctx, countries, MW, MH, true);
+              }
+            } else {
+              drawFallbackContinents(mctx, MW, MH);
+            }
+          } catch (_) {
+            mctx.clearRect(0, 0, MW, MH);
+            drawFallbackContinents(mctx, MW, MH);
+          }
 
-        hidePerson();
-        anchor.copy(p);
-        talking = true;
-        dragVelX = dragVelY = 0;
-        person.querySelector('b').textContent = item.text;
-        person.querySelector('small').textContent = name + ' · ' + item.lang;
-        person.style.display = 'block';
-        void person.offsetWidth;
-        person.classList.add('show');
-        placePerson();
+          return maskCanvas;
+        }
 
-        // Speak only if the device has a voice for this language
-        if (window.speechSynthesis) {
-          const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(item.code.split('-')[0]));
-          if (voice) {
-            const u = new SpeechSynthesisUtterance(item.text);
-            u.voice = voice;
-            u.lang = voice.lang;
-            speechSynthesis.speak(u);
+        // ──────────────────────────────────────────────────────────────
+        // 7. BUILD GLOBE DOTS + BALANCED MULTILINGUAL MICRO-TEXT LAYER
+        // ──────────────────────────────────────────────────────────────
+        function buildGlobeLayers(maskCanvas) {
+          const mctx = maskCanvas.getContext('2d');
+          const imgData = mctx.getImageData(0, 0, MW, MH).data;
+
+          const MAX_DOTS = 20000;
+          const pos = [];
+          const colors = [];
+          const sizes = [];
+          const reveals = [];
+          const phases = [];
+
+          const cA = new THREE.Color('#ee6aa5');
+          const cB = new THREE.Color('#b8457d');
+          const cC = new THREE.Color('#ffcbe1');
+
+          let attempts = 0;
+          while (pos.length / 3 < MAX_DOTS && attempts < MAX_DOTS * 14) {
+            attempts++;
+            const u = Math.random();
+            const pyNorm = Math.random();
+            const theta = pyNorm * Math.PI;
+            if (Math.random() > Math.sin(theta)) continue;
+
+            const px = Math.min(MW - 1, Math.floor(u * MW));
+            const py = Math.min(MH - 1, Math.floor(pyNorm * MH));
+            if (imgData[(py * MW + px) * 4 + 3] < 120) continue;
+
+            const phi = u * Math.PI * 2;
+            const r = GLOBE_R + 0.008 + Math.random() * 0.012;
+            pos.push(
+              -r * Math.cos(phi) * Math.sin(theta),
+              r * Math.cos(theta),
+              r * Math.sin(phi) * Math.sin(theta)
+            );
+
+            const pick = Math.random();
+            const col = pick < 0.56 ? cA : (pick < 0.86 ? cB : cC);
+            colors.push(col.r, col.g, col.b);
+            sizes.push(1.0 + Math.random() * 1.65);
+            reveals.push(Math.min(1, Math.max(0, u * 0.55 + Math.random() * 0.45)));
+            phases.push(Math.random() * Math.PI * 2);
+          }
+
+          const pGeo = new THREE.BufferGeometry();
+          pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          pGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
+          pGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
+          pGeo.setAttribute('aReveal', new THREE.Float32BufferAttribute(reveals, 1));
+          pGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
+
+          landPointsMat = new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            uniforms: {
+              uTime: { value: 0 },
+              uProgress: { value: 0 },
+              uAlpha: { value: 1.0 },
+              uPixelRatio: { value: getPixelRatio() },
+              uDotScale: { value: getDotScale() }
+            },
+            vertexShader: `
+              attribute vec3 aColor;
+              attribute float aSize;
+              attribute float aReveal;
+              attribute float aPhase;
+              uniform float uTime;
+              uniform float uProgress;
+              uniform float uPixelRatio;
+              uniform float uDotScale;
+              varying vec3 vColor;
+              varying float vVis;
+              void main() {
+                vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                gl_PointSize = clamp(aSize * uPixelRatio * uDotScale * (9.2 / max(-mv.z, 1.2)), 1.2, 8.5);
+                float wave = smoothstep(aReveal - 0.16, aReveal + 0.04, uProgress);
+                float twinkle = 0.72 + 0.28 * sin(uTime * 2.2 + aPhase);
+                // Base 0.62 visibility ensures crisp recognizable continents right at 00:00
+                vVis = (0.62 + 0.38 * wave) * twinkle;
+                vColor = aColor;
+                gl_Position = projectionMatrix * mv;
+              }
+            `,
+            fragmentShader: `
+              uniform float uAlpha;
+              varying vec3 vColor;
+              varying float vVis;
+              void main() {
+                float d = length(gl_PointCoord - vec2(0.5));
+                if (d > 0.5) discard;
+                float core = smoothstep(0.5, 0.12, d);
+                float a = core * vVis * uAlpha * 0.44;
+                gl_FragColor = vec4(vColor, a);
+              }
+            `
+          });
+
+          globeGroup.add(new THREE.Points(pGeo, landPointsMat));
+
+          // Balanced multilingual micro-text canvas clipped inside continent silhouettes
+          const texW = maxTexSize >= 4096 ? 4096 : 2048;
+          const texH = texW / 2;
+          const wCanvas = document.createElement('canvas');
+          wCanvas.width = texW;
+          wCanvas.height = texH;
+          const wctx = wCanvas.getContext('2d');
+          wctx.clearRect(0, 0, texW, texH);
+
+          // Velvety rose fill wash so continents read cleanly without over-exposing
+          wctx.fillStyle = 'rgba(176, 52, 108, 0.36)';
+          wctx.fillRect(0, 0, texW, texH);
+
+          const rowCount = texW >= 4096 ? 116 : 84;
+          const rowH = texH / rowCount;
+          const fSize = Math.max(7, Math.round(rowH * 0.74));
+
+          for (let r = 0; r < rowCount; r++) {
+            const y = (r + 0.55) * rowH;
+            let x = (r % 2) * (fSize * 2);
+            while (x < texW) {
+              const item = JSON_ENTRIES[(Math.floor(Math.random() * JSON_ENTRIES.length) + r) % JSON_ENTRIES.length];
+              const isLatin = /^[A-Za-zÀ-ÿĀ-ž'\sʼ-]+$/.test(item.text);
+              wctx.font = isLatin
+                ? `italic 600 ${fSize}px "Cormorant Garamond", Georgia, serif`
+                : `600 ${Math.max(6, fSize - 1)}px "Noto Sans", "Segoe UI", system-ui, sans-serif`;
+              const tw = wctx.measureText(item.text).width;
+              wctx.fillStyle = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+              wctx.globalAlpha = 0.62 + Math.random() * 0.34;
+              wctx.fillText(item.text, x, y);
+              x += tw + Math.max(6, fSize * 0.75);
+            }
+          }
+          wctx.globalAlpha = 1.0;
+
+          wctx.globalCompositeOperation = 'destination-in';
+          wctx.drawImage(maskCanvas, 0, 0, texW, texH);
+          wctx.globalCompositeOperation = 'source-over';
+
+          const wordTex = new THREE.CanvasTexture(wCanvas);
+          wordTex.anisotropy = maxAniso;
+          wordTex.needsUpdate = true;
+
+          wordsMat = new THREE.MeshBasicMaterial({
+            map: wordTex,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.NormalBlending
+          });
+          globeGroup.add(new THREE.Mesh(new THREE.SphereGeometry(GLOBE_R + 0.004, 64, 64), wordsMat));
+        }
+
+        // ──────────────────────────────────────────────────────────────
+        // 8. LIVE VS CODE-STYLE EDITOR (languages.json / countries.geo.json / globe.js)
+        // ──────────────────────────────────────────────────────────────
+        const editorBody = document.getElementById('editor-body');
+        const statusMode = document.getElementById('status-mode');
+        const statusPos = document.getElementById('status-pos');
+        const editorTabs = Array.from(document.querySelectorAll('.editor-tab'));
+
+        let activeTab = 'languages';
+        let lastTypedKey = '';
+
+        function escapeHtml(s) {
+          return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+        }
+
+        // Build exact display lines matching the video's JSON layout
+        const JSON_LINES = ['['];
+        const MAX_DISPLAY_IDX = 189;
+        // Map our verified JSON_ENTRIES cleanly so line numbers 1..192 flow smoothly like the video
+        JSON_ENTRIES.forEach((entry, i) => {
+          const comma = i === JSON_ENTRIES.length - 1 ? '' : ',';
+          JSON_LINES.push({
+            num: i < 7
+              ? i + 2
+              : (i >= JSON_ENTRIES.length - 5
+                  ? 186 + (i - (JSON_ENTRIES.length - 5))
+                  : Math.round(9 + ((i - 7) / (JSON_ENTRIES.length - 13)) * 176)),
+            entry,
+            comma
+          });
+        });
+
+        function renderJsonLine(raw, showCursor, charLimit) {
+          if (typeof raw === 'string') {
+            return `<span class="tok-punct">${escapeHtml(raw)}</span>${showCursor ? '<span class="cursor"></span>' : ''}`;
+          }
+          const e = raw.entry;
+          const plain = `  { "lang": "${e.lang}", "text": "${e.text}", "n": ${e.n} }${raw.comma}`;
+          if (charLimit !== undefined && charLimit < plain.length) {
+            return `<span class="tok-str">${escapeHtml(plain.slice(0, charLimit))}</span><span class="cursor"></span>`;
+          }
+          return (
+            `  <span class="tok-punct">{</span> ` +
+            `<span class="tok-key">"lang"</span><span class="tok-punct">:</span> <span class="tok-str">"${escapeHtml(e.lang)}"</span><span class="tok-punct">,</span> ` +
+            `<span class="tok-key">"text"</span><span class="tok-punct">:</span> <span class="tok-word">"${escapeHtml(e.text)}"</span><span class="tok-punct">,</span> ` +
+            `<span class="tok-key">"n"</span><span class="tok-punct">:</span> <span class="tok-num">${e.n}</span> ` +
+            `<span class="tok-punct">}${raw.comma}</span>` +
+            (showCursor ? '<span class="cursor"></span>' : '')
+          );
+        }
+
+        const GEO_PREVIEW = [
+          `<span class="tok-punct">{</span>`,
+          `  <span class="tok-key">"type"</span><span class="tok-punct">:</span> <span class="tok-str">"Topology"</span><span class="tok-punct">,</span>`,
+          `  <span class="tok-key">"objects"</span><span class="tok-punct">:</span> <span class="tok-punct">{</span>`,
+          `    <span class="tok-key">"countries"</span><span class="tok-punct">:</span> <span class="tok-punct">{</span> <span class="tok-key">"type"</span><span class="tok-punct">:</span> <span class="tok-str">"GeometryCollection"</span> <span class="tok-punct">},</span>`,
+          `    <span class="tok-key">"dataset"</span><span class="tok-punct">:</span> <span class="tok-str">"world-atlas@2.0.2/countries-110m.json"</span><span class="tok-punct">,</span>`,
+          `    <span class="tok-key">"borderMerge"</span><span class="tok-punct">:</span> <span class="tok-num">true</span><span class="tok-punct">,</span>`,
+          `    <span class="tok-key">"projection"</span><span class="tok-punct">:</span> <span class="tok-str">"equirectangular"</span>`,
+          `  <span class="tok-punct">}</span>`,
+          `<span class="tok-punct">}</span>`
+        ];
+
+        const GLOBE_PREVIEW = [
+          `<span class="tok-kw">const</span> globe <span class="tok-punct">=</span> <span class="tok-kw">new</span> THREE.<span class="tok-word">Group</span><span class="tok-punct">();</span>`,
+          `<span class="tok-kw">const</span> R <span class="tok-punct">=</span> <span class="tok-num">2.0</span><span class="tok-punct">;</span> <span class="tok-cmt">// radius in world units</span>`,
+          `<span class="tok-kw">const</span> rim <span class="tok-punct">=</span> <span class="tok-kw">new</span> THREE.<span class="tok-word">ShaderMaterial</span><span class="tok-punct">({</span>`,
+          `  blending<span class="tok-punct">:</span> THREE.<span class="tok-str">AdditiveBlending</span><span class="tok-punct">,</span>`,
+          `  uniforms<span class="tok-punct">:</span> <span class="tok-punct">{</span> uAlpha<span class="tok-punct">:</span> <span class="tok-punct">{</span> value<span class="tok-punct">:</span> <span class="tok-num">1.0</span> <span class="tok-punct">}</span> <span class="tok-punct">}</span>`,
+          `<span class="tok-punct">});</span>`,
+          `<span class="tok-kw">function</span> <span class="tok-word">animate</span><span class="tok-punct">(</span>t<span class="tok-punct">)</span> <span class="tok-punct">{</span>`,
+          `  globe.rotation.y <span class="tok-punct">+=</span> dt <span class="tok-punct">*</span> <span class="tok-num">0.16</span><span class="tok-punct">;</span>`,
+          `<span class="tok-punct">}</span>`
+        ];
+
+        function updateEditor(t) {
+          if (activeTab === 'geo') {
+            if (lastTypedKey === 'geo') return;
+            lastTypedKey = 'geo';
+            statusMode.textContent = 'GeoJSON';
+            statusPos.textContent = 'Ln 1, Col 1';
+            editorBody.innerHTML = GEO_PREVIEW.map((html, i) =>
+              `<div class="code-line"><span class="ln">${i + 1}</span><span>${html}</span></div>`
+            ).join('');
+            return;
+          }
+
+          if (activeTab === 'globe') {
+            if (lastTypedKey === 'globe') return;
+            lastTypedKey = 'globe';
+            statusMode.textContent = 'JavaScript';
+            statusPos.textContent = 'Ln 1, Col 1';
+            editorBody.innerHTML = GLOBE_PREVIEW.map((html, i) =>
+              `<div class="code-line"><span class="ln">${i + 1}</span><span>${html}</span></div>`
+            ).join('');
+            return;
+          }
+
+          statusMode.textContent = 'JSON';
+          const visibleRows = 7;
+
+          if (t >= 7.6) {
+            // Final state matching video 00:08–00:24
+            const cmt = '// 189 languages · 23,733 sentences · one world';
+            const cmtP = clamp01((t - 7.6) / 1.15);
+            const cmtChars = Math.round(cmtP * cmt.length);
+            const key = `done_${cmtChars}`;
+            if (lastTypedKey === key) return;
+            lastTypedKey = key;
+
+            const tail = JSON_LINES.slice(-5);
+            const lines = tail.map((raw) =>
+              `<div class="code-line"><span class="ln">${raw.num}</span><span>${renderJsonLine(raw, false)}</span></div>`
+            );
+            lines.push(`<div class="code-line"><span class="ln">191</span><span class="tok-punct">]</span></div>`);
+            lines.push(
+              `<div class="code-line"><span class="ln">192</span>` +
+              `<span class="tok-cmt">${escapeHtml(cmt.slice(0, cmtChars))}</span><span class="cursor"></span></div>`
+            );
+            editorBody.innerHTML = lines.join('');
+            statusPos.textContent = `Ln 192, Col ${cmtChars + 1}`;
+            return;
+          }
+
+          // Progressive live typing across languages.json (0..7.6s)
+          const p = clamp01(t / 7.5);
+          const totalItems = JSON_LINES.length;
+          const posF = Math.min(totalItems - 0.001, Math.max(5.2, 5.2 + Math.pow(p, 1.12) * (totalItems - 5.2)));
+          const activeIdx = Math.floor(posF);
+          const frac = posF - activeIdx;
+          const activeObj = JSON_LINES[activeIdx];
+          const plainLen = typeof activeObj === 'string'
+            ? activeObj.length
+            : `  { "lang": "${activeObj.entry.lang}", "text": "${activeObj.entry.text}", "n": ${activeObj.entry.n} }${activeObj.comma}`.length;
+          const typedChars = Math.max(1, Math.round(frac * plainLen));
+
+          const key = `typing_${activeIdx}_${typedChars}`;
+          if (lastTypedKey === key) return;
+          lastTypedKey = key;
+
+          const start = Math.max(0, activeIdx - (visibleRows - 1));
+          const rows = [];
+          for (let i = start; i <= activeIdx; i++) {
+            const raw = JSON_LINES[i];
+            const ln = typeof raw === 'string' ? 1 : raw.num;
+            const isActive = i === activeIdx;
+            const content = renderJsonLine(raw, isActive, isActive ? typedChars : undefined);
+            rows.push(`<div class="code-line"><span class="ln">${ln}</span><span>${content}</span></div>`);
+          }
+          editorBody.innerHTML = rows.join('');
+          const lnActive = typeof activeObj === 'string' ? 1 : activeObj.num;
+          statusPos.textContent = `Ln ${lnActive}, Col ${typedChars}`;
+        }
+
+        editorTabs.forEach((tabBtn) => {
+          tabBtn.addEventListener('click', () => {
+            activeTab = tabBtn.dataset.tab;
+            editorTabs.forEach((b) => b.classList.toggle('active', b === tabBtn));
+            lastTypedKey = '';
+            updateEditor(elapsed);
+          });
+        });
+
+        // ──────────────────────────────────────────────────────────────
+        // 9. INTERACTION: DRAG ROTATION + TAP-TO-GREET COUNTRY CHARACTER
+        // ──────────────────────────────────────────────────────────────
+        const person = document.getElementById('person');
+        const bubbleTitle = person.querySelector('b');
+        const bubbleSub = person.querySelector('small');
+        const raycaster = new THREE.Raycaster();
+        const anchorLocal = new THREE.Vector3();
+        const tmpWorld = new THREE.Vector3();
+        const tmpCamDir = new THREE.Vector3();
+
+        let isDragging = false;
+        let downX = 0;
+        let downY = 0;
+        let prevPX = 0;
+        let prevPY = 0;
+        let dragVelX = 0;
+        let dragVelY = 0;
+        let userRotX = 0.22; // Slight northern tilt matching video framing
+        let userRotY = 0;
+        let talking = false;
+        let talkTimer = 0;
+
+        const polysOf = (f) => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        const wrapLon = (d) => ((d + 540) % 360) - 180;
+
+        function findCountry(lon, lat) {
+          let near = null;
+          let best = Infinity;
+          const cosLat = Math.cos(lat * Math.PI / 180);
+
+          for (const f of countries) {
+            if (!f || !f.geometry || !f.properties) continue;
+            for (const poly of polysOf(f)) {
+              let inside = false;
+              for (const ring of poly) {
+                if (!ring || ring.length < 3) continue;
+                for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                  const x1 = wrapLon(ring[i][0] - lon);
+                  const y1 = ring[i][1];
+                  const x2 = wrapLon(ring[j][0] - lon);
+                  const y2 = ring[j][1];
+                  if (
+                    Math.abs(x1 - x2) < 180 &&
+                    (y1 > lat) !== (y2 > lat) &&
+                    x1 + (x2 - x1) * (lat - y1) / (y2 - y1) > 0
+                  ) {
+                    inside = !inside;
+                  }
+                  const d = Math.hypot(x1 * cosLat, y1 - lat);
+                  if (d < best) {
+                    best = d;
+                    near = f;
+                  }
+                }
+              }
+              if (inside) return f;
+            }
+          }
+          return near;
+        }
+
+        function hidePerson() {
+          talking = false;
+          clearTimeout(talkTimer);
+          person.style.display = 'none';
+          person.classList.remove('show');
+          if (window.speechSynthesis) {
+            try { speechSynthesis.cancel(); } catch (_) {}
           }
         }
-        talkTimer = setTimeout(hidePerson, 4500);
-      });
 
-      const codeEl = document.getElementById('code');
-      let typed = -1;
-      function typeCode(t) {
-        const n = Math.max(1, Math.round(clamp01(t / 8) * LOCAL.length));
-        if (n === typed) return;
-        typed = n;
-        codeEl.textContent = LOCAL.slice(Math.max(0, n - 8), n)
-          .map((l) => `{ "lang": "${l.lang}", "text": "${l.text}" },`).join('\n');
+        function placePerson() {
+          if (!talking) return;
+          if (!globeGroup.visible) {
+            hidePerson();
+            return;
+          }
+          tmpWorld.copy(anchorLocal);
+          globeGroup.localToWorld(tmpWorld);
+
+          // Hide cleanly if the selected country rotated behind the planet
+          tmpCamDir.subVectors(camera.position, tmpWorld).normalize();
+          const outward = tmpWorld.clone().normalize();
+          if (outward.dot(tmpCamDir) < -0.05) {
+            hidePerson();
+            return;
+          }
+
+          tmpWorld.project(camera);
+          const w = stageW();
+          const h = stageH();
+          const x = (tmpWorld.x + 1) * 0.5 * w;
+          const y = (1 - tmpWorld.y) * 0.5 * h;
+          const cx = Math.max(104, Math.min(w - 104, x));
+          const cy = Math.max(150, Math.min(h - 36, y));
+          person.style.left = `${cx}px`;
+          person.style.top = `${cy}px`;
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          downX = prevPX = e.clientX;
+          downY = prevPY = e.clientY;
+          dragVelX = 0;
+          dragVelY = 0;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevPX;
+          const dy = e.clientY - prevPY;
+          prevPX = e.clientX;
+          prevPY = e.clientY;
+          dragVelY = dx * 0.0045;
+          dragVelX = dy * 0.0032;
+          userRotY += dragVelY;
+          userRotX = Math.max(-0.9, Math.min(0.9, userRotX + dragVelX));
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+
+          // Only treat as a country tap if pointer barely moved
+          if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8) return;
+          if (!globeGroup.visible || !countries.length || elapsed >= 7.6) return;
+
+          const box = canvas.getBoundingClientRect();
+          if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) return;
+
+          raycaster.setFromCamera(
+            {
+              x: ((e.clientX - box.left) / box.width) * 2 - 1,
+              y: 1 - ((e.clientY - box.top) / box.height) * 2
+            },
+            camera
+          );
+          const hit = raycaster.intersectObject(innerSphere)[0];
+          if (!hit) {
+            hidePerson();
+            return;
+          }
+
+          const p = globeGroup.worldToLocal(hit.point.clone());
+          const lat = Math.asin(Math.max(-1, Math.min(1, p.y / p.length()))) * (180 / Math.PI);
+          const lon = ((Math.atan2(p.z, -p.x) * (180 / Math.PI) + 360) % 360) - 180;
+          const country = findCountry(lon, lat);
+          if (!country || !country.properties || !country.properties.name) return;
+
+          const name = country.properties.name;
+          const item = LOCAL.find((l) => l.countries.includes(name)) || LOCAL[0];
+
+          hidePerson();
+          anchorLocal.copy(p);
+          talking = true;
+          dragVelX = 0;
+          dragVelY = 0;
+
+          bubbleTitle.textContent = item.text;
+          bubbleSub.textContent = `${name} · ${item.lang}`;
+          person.style.display = 'block';
+          void person.offsetWidth;
+          person.classList.add('show');
+          placePerson();
+
+          if (window.speechSynthesis && speechVoices.length) {
+            const langPrefix = item.code.split('-')[0].toLowerCase();
+            const voice = speechVoices.find((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
+            if (voice) {
+              try {
+                const u = new SpeechSynthesisUtterance(item.text);
+                u.voice = voice;
+                u.lang = voice.lang;
+                setTimeout(() => { speechSynthesis.speak(u); }, 40);
+              } catch (_) {}
+            }
+          }
+
+          talkTimer = setTimeout(hidePerson, 4500);
+        });
+
+        window.addEventListener('pointercancel', () => { isDragging = false; });
+
+        // ──────────────────────────────────────────────────────────────
+        // 10. TIMELINE CHOREOGRAPHY (exact 25-second video arc)
+        // ──────────────────────────────────────────────────────────────
+        const DURATION = 25.0;
+        const sentencesEl = document.getElementById('sentences-val');
+        const languagesEl = document.getElementById('languages-val');
+        const timerEl = document.getElementById('timer');
+        const quoteEl = document.getElementById('quote-overlay');
+        const ctaBtn = document.getElementById('cta-btn');
+        const phaseBtns = Array.from(document.querySelectorAll('.phase-btn'));
+
+        let elapsed = 0;
+        // Starts framing Atlantic + Europe/Africa + Americas edge (matches video 00:00)
+        let autoRotY = -1.62;
+        let lastTime = performance.now();
+        let lastFormattedSec = -1;
+
+        function easeInOutCubic(x) {
+          return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+        }
+        function easeOutCubic(x) {
+          return 1 - Math.pow(1 - x, 3);
+        }
+        function clamp01(v) {
+          return Math.max(0, Math.min(1, v));
+        }
+
+        function setActivePhase(name) {
+          phaseBtns.forEach((b) => b.classList.toggle('active', b.textContent.trim() === name));
+        }
+
+        function jumpTo(t) {
+          hidePerson();
+          elapsed = Math.max(0, Math.min(DURATION, t));
+          lastFormattedSec = -1;
+          lastTypedKey = '';
+          flySheets.forEach((sh, idx) => { sh.scroll = idx * 0.17 + Math.max(0, elapsed - 7.5) * 0.04; });
+          if (t < 19.6) {
+            quoteEl.classList.remove('visible');
+            ctaBtn.classList.remove('visible');
+          }
+          updateEditor(elapsed);
+        }
+
+        phaseBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            jumpTo(parseFloat(btn.dataset.time));
+          });
+        });
+
+        ctaBtn.addEventListener('click', () => {
+          autoRotY = -1.62;
+          userRotX = 0.22;
+          userRotY = 0;
+          jumpTo(0);
+        });
+
+        function updateTimeline(t, dt) {
+          // Bottom phase indicator (exact video timestamps)
+          if (t < 2.2) setActivePhase('land');
+          else if (t < 7.4) setActivePhase('words');
+          else if (t < 19.5) setActivePhase('fly-in');
+          else setActivePhase('quote');
+
+          updateEditor(t);
+
+          // Timer readout
+          const sec = Math.min(25, Math.floor(t));
+          if (sec !== lastFormattedSec) {
+            lastFormattedSec = sec;
+            timerEl.textContent = '00:' + String(sec).padStart(2, '0');
+          }
+
+          // Top-left counters ramp 0 -> 23,733 / 189 over 0..7.3s (stay visible during fly-in & quote!)
+          const countP = easeOutCubic(clamp01(t / 7.25));
+          const sentVal = Math.round(countP * 23733);
+          const langVal = Math.min(189, Math.max(t > 0.05 ? 1 : 0, Math.round(Math.pow(countP, 1.45) * 189)));
+          sentencesEl.textContent = sentVal.toLocaleString('en-US');
+          languagesEl.textContent = String(langVal);
+
+          // Smooth globe rotation (west-to-east gentle spin revealing Arabia, India & Asia)
+          if (!isDragging && !talking) {
+            autoRotY -= dt * 0.16;
+            dragVelX *= 0.94;
+            dragVelY *= 0.94;
+            userRotY += dragVelY;
+            userRotX = Math.max(-0.9, Math.min(0.9, userRotX + dragVelX));
+          }
+          globeGroup.rotation.y = autoRotY + userRotY;
+          globeGroup.rotation.x = userRotX;
+
+          // Globe zoom & dissolve into fly-in (stays hidden during quote phase 1/1 like video!)
+          const baseZ = getBaseCameraZ();
+          const zoomInP = easeInOutCubic(clamp01((t - 6.85) / 1.15));
+          const globeFade = 1.0 - easeInOutCubic(clamp01((t - 7.15) / 0.85));
+          const wordReveal = easeInOutCubic(clamp01((t - 1.4) / 3.4));
+
+          const showGlobe = globeFade > 0.005;
+          globeGroup.visible = showGlobe;
+
+          if (showGlobe) {
+            const s = 1.0 + zoomInP * 0.9;
+            globeGroup.scale.set(s, s, s);
+            innerMat.uniforms.uAlpha.value = globeFade;
+            innerMat.depthWrite = globeFade > 0.9;
+            rimMat.uniforms.uAlpha.value = globeFade;
+            rimMat.uniforms.uPulse.value = t * 0.7;
+            haloMat.uniforms.uAlpha.value = globeFade;
+
+            if (landPointsMat) {
+              landPointsMat.uniforms.uTime.value = t;
+              landPointsMat.uniforms.uProgress.value = clamp01(t / 6.2);
+              landPointsMat.uniforms.uAlpha.value = globeFade * (1.0 - wordReveal * 0.22);
+            }
+            if (wordsMat) {
+              wordsMat.opacity = globeFade * wordReveal * 0.92;
+            }
+          }
+
+          // Smooth camera blend from globe orbit to aerial fly-in glide (no jump cut)
+          const mix = easeInOutCubic(clamp01((t - 7.2) / 1.25));
+          const ft = Math.max(0, t - 7.6);
+          const lerp = THREE.MathUtils.lerp;
+
+          camera.position.set(
+            lerp(0, Math.sin(ft * 0.34) * 0.55, mix),
+            lerp(0, 1.32 + Math.cos(ft * 0.28) * 0.08, mix),
+            lerp(lerp(baseZ, 3.6, zoomInP), 3.72 + Math.sin(ft * 0.22) * 0.14, mix)
+          );
+          camera.lookAt(
+            lerp(0, Math.sin(ft * 0.24) * 0.35, mix),
+            lerp(0, -0.35, mix),
+            lerp(0, -3.5, mix)
+          );
+
+          // 3 regional fly-in sweeps (7.4s -> 19.6s): Americas -> Europe -> South/East Asia
+          const flyEnvelope = clamp01((t - 7.35) / 0.85) * (1.0 - easeInOutCubic(clamp01((t - 18.65) / 1.05)));
+          const w0 = clamp01(1.0 - (t - 10.9) / 1.05);
+          const w1 = clamp01((t - 10.9) / 1.05) * (1.0 - clamp01((t - 14.8) / 1.05));
+          const w2 = clamp01((t - 14.8) / 1.05);
+          const zWeights = [w0, w1, w2];
+
+          for (let i = 0; i < flySheets.length; i++) {
+            const sh = flySheets[i];
+            const op = (t >= 7.2 && t <= 19.9) ? (flyEnvelope * zWeights[i]) : 0;
+            sh.mat.uniforms.uOpacity.value = op;
+            sh.mesh.visible = op > 0.008;
+            if (sh.mesh.visible) {
+              sh.scroll = (sh.scroll + dt * 0.045) % 1;
+              sh.mat.uniforms.uScroll.value = sh.scroll;
+              sh.mesh.position.x = Math.sin(t * 0.19 + i * 1.3) * 0.38;
+            }
+          }
+
+          // Subtle rose haze + bright stardust bokeh behind the final quote
+          const qGlow = easeInOutCubic(clamp01((t - 18.8) / 1.3));
+          quoteGlowPlane.visible = qGlow > 0.01;
+          quoteGlowMat.uniforms.uAlpha.value = qGlow * 0.92;
+
+          dustMat.uniforms.uTime.value = t;
+          dustMat.uniforms.uAlpha.value = t >= 18.8 ? 0.68 : (t >= 7.5 ? 0.38 : 0.44);
+
+          // Final quote & CTA button (exact video timing: quote ~19.6s, button ~22.1s)
+          quoteEl.classList.toggle('visible', t >= 19.6);
+          ctaBtn.classList.toggle('visible', t >= 22.1);
+        }
+
+        function animate(now) {
+          requestAnimationFrame(animate);
+          const dt = Math.min((now - lastTime) * 0.001, 0.05);
+          lastTime = now;
+
+          if (!talking && elapsed < DURATION) {
+            elapsed = Math.min(DURATION, elapsed + dt);
+          }
+          updateTimeline(elapsed, dt);
+          renderer.render(scene, camera);
+          placePerson();
+        }
+
+        function handleResize() {
+          const w = stageW();
+          const h = stageH();
+          const pr = getPixelRatio();
+          const ds = getDotScale();
+          renderer.setPixelRatio(pr);
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          dustMat.uniforms.uPixelRatio.value = pr;
+          dustMat.uniforms.uDotScale.value = ds;
+          if (landPointsMat) {
+            landPointsMat.uniforms.uPixelRatio.value = pr;
+            landPointsMat.uniforms.uDotScale.value = ds;
+          }
+          placePerson();
+        }
+
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(handleResize).observe(stage);
+        }
+        window.addEventListener('resize', handleResize);
+
+        async function boot() {
+          const fontPromise = (document.fonts && document.fonts.load)
+            ? Promise.race([
+                Promise.all([
+                  document.fonts.load('italic 600 44px "Cormorant Garamond"').catch(() => {}),
+                  document.fonts.load('700 28px "Inter"').catch(() => {}),
+                  document.fonts.load('400 11px "JetBrains Mono"').catch(() => {})
+                ]),
+                new Promise((r) => setTimeout(r, 2000))
+              ])
+            : Promise.resolve();
+
+          const [maskCanvas] = await Promise.all([loadWorldData(), fontPromise]);
+          buildGlobeLayers(maskCanvas);
+          createFlySheets();
+          updateEditor(0);
+          handleResize();
+          lastTime = performance.now();
+          requestAnimationFrame(animate);
+        }
+
+        boot();
       }
 
-      // Wait briefly for Google Fonts so canvas typography looks razor-sharp
-      async function boot() {
-        // Canvas text does not trigger font loading, so request the exact face
-        const fontPromise = document.fonts
-          ? Promise.race([
-              document.fonts.load('italic 600 44px "Cormorant Garamond"').catch(() => {}),
-              new Promise(r => setTimeout(r, 2500))
-            ])
-          : Promise.resolve();
-
-        const [maskCanvas] = await Promise.all([createLandMask(), fontPromise]);
-        buildGlobeLayers(maskCanvas);
-        createFlySheets();
-        lastTime = performance.now();
-        requestAnimationFrame(animate);
-      }
-
-      boot();
+      initDependencies()
+        .then(startApp)
+        .catch(() => {
+          document.getElementById('fallback-error').style.display = 'flex';
+        });
     })();
   </script>
 </body>
