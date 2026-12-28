@@ -269,9 +269,28 @@
       color: #ffdce9;
       font-size: 15px;
     }
+
+    #win { position: fixed; top: 0; left: 0; right: 0; height: 63%; overflow: hidden; transform: translateZ(0); border-bottom: 1px solid #2a1220; }
+    #caption { position: fixed; top: 63%; left: 0; right: 0; padding: 12px; text-align: center; font-weight: 600; font-size: 15px; color: #fff; }
+    #editor { position: fixed; top: calc(63% + 66px); left: 10px; right: 10px; bottom: 10px; overflow: hidden; border: 1px solid #2a1220; border-radius: 8px; background: #0b0509; font: 10px/1.8 ui-monospace, Menlo, monospace; color: #c98aa8; }
+    #tab { padding: 4px 10px; border-bottom: 1px solid #2a1220; }
+    #code { padding: 6px 10px; white-space: pre; }
+    .stat-num { font: 700 30px 'Inter', sans-serif; }
+    #quote-overlay { justify-content: flex-end; padding-bottom: 56px; }
+    .quote-text { font-size: clamp(19px, 3vw, 28px); font-style: italic; }
+    #cta-btn { margin-top: 12px; }
+    #person { position: absolute; z-index: 20; width: 0; height: 0; pointer-events: none; display: none; }
+    #person .body { position: absolute; left: -32px; bottom: 0; width: 64px; transform-origin: 50% 100%; }
+    #person.show .body { animation: pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+    #bubble { position: absolute; bottom: 104px; width: 210px; left: -105px; padding: 10px 12px; border-radius: 16px; background: #fff0f6; color: #5a0f32; text-align: center; box-shadow: 0 0 30px #ff5aa088; }
+    #bubble b { display: block; font-size: 19px; line-height: 1.35; }
+    #bubble small { font-size: 11px; opacity: .7; }
+    #person.show #bubble { animation: pop .4s .35s both; }
+    @keyframes pop { from { transform: scale(0); opacity: 0; } }
   </style>
 </head>
 <body>
+  <div id="win">
   <div id="bg-glow"></div>
   <canvas id="scene"></canvas>
   <div id="top-shade"></div>
@@ -312,6 +331,23 @@
     </div>
     <div id="timer">00:00</div>
   </div>
+
+  <div id="person">
+    <svg class="body" viewBox="0 0 64 100" aria-hidden="true">
+      <ellipse cx="32" cy="97" rx="18" ry="3" fill="#ff69a6"/>
+      <path d="M25 70v25M39 70v25" stroke="#7d2a55" stroke-width="9" stroke-linecap="round"/>
+      <path d="M17 74V52q0-15 15-15t15 15v22z" fill="#ea4f8f"/>
+      <circle cx="32" cy="22" r="15" fill="#ffd2b0"/>
+      <path d="M17 22Q16 4 33 6t14 17Q36 20 31 12q-4 9-14 10z" fill="#3b1a2a"/>
+      <path d="M26 23h1M37 23h1M26 29q6 5 12 0" stroke="#3b1a2a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M18 50l8 14M46 50l-8 14" stroke="#ffd2b0" stroke-width="6" stroke-linecap="round"/>
+      <path d="M32 72C15 61 23 49 32 57c9-8 17 4 0 15z" fill="#ff2d6f" stroke="#fff0f6" stroke-width="2"/>
+    </svg>
+    <div id="bubble" aria-live="polite"><b></b><small></small></div>
+  </div>
+  </div>
+  <div id="caption">pov: i wrote "i love you" 22,000 times…<br>and it became the world</div>
+  <div id="editor"><div id="tab">languages.json</div><div id="code"></div></div>
 
   <div id="fallback-error">
     Internet aloqasini tekshiring (Three.js CDN yuklanmadi).
@@ -445,6 +481,7 @@
       // ──────────────────────────────────────────────────────────────
       // 2. THREE.JS SCENE SETUP
       // ──────────────────────────────────────────────────────────────
+      const win = document.getElementById('win');
       const canvas = document.getElementById('scene');
       const renderer = new THREE.WebGLRenderer({
         canvas,
@@ -453,14 +490,14 @@
         powerPreference: 'high-performance'
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(win.clientWidth, win.clientHeight);
 
       const scene = new THREE.Scene();
       scene.fog = new THREE.FogExp2(0x070105, 0.068);
 
       const camera = new THREE.PerspectiveCamera(
         46,
-        window.innerWidth / window.innerHeight,
+        win.clientWidth / win.clientHeight,
         0.1,
         80
       );
@@ -469,7 +506,7 @@
       const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
 
       function getBaseCameraZ() {
-        const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+        const aspect = win.clientWidth / Math.max(win.clientHeight, 1);
         if (aspect < 0.65) return 9.0;
         if (aspect < 0.95) return 7.4;
         return 6.0;
@@ -1193,6 +1230,7 @@
       }
 
       function jumpTo(t) {
+        hidePerson();
         elapsed = Math.max(0, Math.min(DURATION, t));
         lastFormattedSec = -1;
         if (t < 19.5) {
@@ -1223,6 +1261,8 @@
         else if (t < 19.5) setActivePhase('fly-in');
         else setActivePhase('quote');
 
+        typeCode(t);
+
         // Timer display
         const sec = Math.min(25, Math.floor(t));
         if (sec !== lastFormattedSec) {
@@ -1238,7 +1278,7 @@
         languagesEl.textContent = String(langVal);
 
         // Smooth globe rotation + drag inertia
-        if (!isDragging) {
+        if (!isDragging && !talking) {
           autoRotY += dt * 0.16;
           dragVelX *= 0.94;
           dragVelY *= 0.94;
@@ -1254,37 +1294,40 @@
         const globeFade = 1.0 - easeInOutCubic(clamp01((t - 7.35) / 1.05));
         const wordReveal = easeInOutCubic(clamp01((t - 1.6) / 3.8));
 
-        const showGlobe = globeFade > 0.005;
+        const back = easeInOutCubic(clamp01((t - 18.8) / 1.2));
+        const alpha = Math.max(globeFade, back);
+        const showGlobe = alpha > 0.005;
+        globeGroup.position.y = back * 0.55;
         globeGroup.visible = showGlobe;
 
         if (showGlobe) {
-          const s = 1.0 + zoomInP * 0.85;
+          const s = 1.0 + zoomInP * (1 - back) * 0.85;
           globeGroup.scale.set(s, s, s);
-          innerMat.uniforms.uAlpha.value = globeFade;
-          innerMat.depthWrite = globeFade > 0.92;
-          rimMat.uniforms.uAlpha.value = globeFade;
+          innerMat.uniforms.uAlpha.value = alpha;
+          innerMat.depthWrite = alpha > 0.92;
+          rimMat.uniforms.uAlpha.value = alpha;
           rimMat.uniforms.uPulse.value = t * 0.65;
-          haloMat.uniforms.uAlpha.value = globeFade;
+          haloMat.uniforms.uAlpha.value = alpha;
 
           if (landPointsMat) {
             landPointsMat.uniforms.uTime.value = t;
             landPointsMat.uniforms.uProgress.value = clamp01(t / 6.8);
-            landPointsMat.uniforms.uAlpha.value = globeFade * (1.0 - wordReveal * 0.25);
+            landPointsMat.uniforms.uAlpha.value = alpha * (1.0 - wordReveal * 0.25);
           }
           if (wordsMat) {
-            wordsMat.opacity = globeFade * wordReveal * 0.96;
+            wordsMat.opacity = alpha * wordReveal * 0.96;
           }
         }
 
         // Camera & curved text fly-in choreography
         // Blend smoothly from the globe zoom into the aerial glide (no jump cut)
-        const mix = easeInOutCubic(clamp01((t - 7.6) / 1.6));
+        const mix = easeInOutCubic(clamp01((t - 7.6) / 1.6)) * (1 - back);
         const ft = Math.max(0, t - 8.4);
         const lerp = THREE.MathUtils.lerp;
         camera.position.set(
           lerp(0, Math.sin(ft * 0.35) * 0.55, mix),
           lerp(0, 1.38 + Math.cos(ft * 0.28) * 0.09, mix),
-          lerp(lerp(baseZ, 3.8, zoomInP), 3.75 + Math.sin(ft * 0.22) * 0.14, mix)
+          lerp(lerp(baseZ, 3.8, zoomInP * (1 - back)), 3.75 + Math.sin(ft * 0.22) * 0.14, mix)
         );
         camera.lookAt(
           lerp(0, Math.sin(ft * 0.24) * 0.35, mix),
@@ -1337,16 +1380,17 @@
         const dt = Math.min((now - lastTime) * 0.001, 0.05);
         lastTime = now;
 
-        if (elapsed < DURATION) {
+        if (!talking && elapsed < DURATION) {
           elapsed = Math.min(DURATION, elapsed + dt);
         }
         updateTimeline(elapsed, dt);
         renderer.render(scene, camera);
+        placePerson();
       }
 
       window.addEventListener('resize', () => {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = win.clientWidth;
+        const h = win.clientHeight;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(w, h);
         camera.aspect = w / h;
@@ -1356,6 +1400,191 @@
           landPointsMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
         }
       });
+
+
+      // ── TAP ANYWHERE: a person appears and says it in the local language ──
+      // phrase | language | speech code | countries
+      const LOCAL = `I love you|English|en-US|United States of America,Canada,United Kingdom,Ireland,Australia,New Zealand,Jamaica,Bahamas,Belize,Guyana,Trinidad and Tobago,Liberia,Sierra Leone,Ghana,Gambia,Nigeria,Cameroon,Uganda,Zambia,Zimbabwe,Malawi,Botswana,Namibia,Fiji,Solomon Is.,Vanuatu,Papua New Guinea,Falkland Is.,S. Sudan,Antarctica
+Te amo|Spanish|es-ES|Spain,Mexico,Argentina,Chile,Colombia,Peru,Venezuela,Ecuador,Bolivia,Paraguay,Uruguay,Cuba,Dominican Rep.,Puerto Rico,Guatemala,Honduras,El Salvador,Nicaragua,Costa Rica,Panama,Eq. Guinea
+Eu te amo|Portuguese|pt-BR|Brazil,Portugal,Angola,Mozambique,Guinea-Bissau,Timor-Leste
+Je t'aime|French|fr-FR|France,Belgium,Haiti,Senegal,Mali,Niger,Chad,Guinea,Côte d'Ivoire,Burkina Faso,Benin,Togo,Gabon,Congo,Dem. Rep. Congo,Djibouti,Central African Rep.,Luxembourg,New Caledonia,Fr. S. Antarctic Lands
+Men seni sevaman|Uzbek|uz-UZ|Uzbekistan
+Мен сені жақсы көремін|Kazakh|kk-KZ|Kazakhstan
+Мен сени сүйөм|Kyrgyz|ky-KG|Kyrgyzstan
+Ман туро дӯст медорам|Tajik|tg-TJ|Tajikistan
+Men seni söýýärin|Turkmen|tk-TM|Turkmenistan
+Seni seviyorum|Turkish|tr-TR|Turkey,N. Cyprus
+Mən səni sevirəm|Azerbaijani|az-AZ|Azerbaijan
+Я тебя люблю|Russian|ru-RU|Russia
+Я тебе кохаю|Ukrainian|uk-UA|Ukraine
+Я цябе кахаю|Belarusian|be-BY|Belarus
+Ich liebe dich|German|de-DE|Germany,Austria,Switzerland
+Ti amo|Italian|it-IT|Italy
+Ik hou van jou|Dutch|nl-NL|Netherlands,Suriname
+Kocham cię|Polish|pl-PL|Poland
+Miluji tě|Czech|cs-CZ|Czechia
+Ľúbim ťa|Slovak|sk-SK|Slovakia
+Szeretlek|Hungarian|hu-HU|Hungary
+Te iubesc|Romanian|ro-RO|Romania,Moldova
+Обичам те|Bulgarian|bg-BG|Bulgaria
+Волим те|Serbian|sr-RS|Serbia,Montenegro,Kosovo
+Volim te|Croatian|hr-HR|Croatia,Bosnia and Herz.
+Ljubim te|Slovene|sl-SI|Slovenia
+Të dua|Albanian|sq-AL|Albania
+Те сакам|Macedonian|mk-MK|Macedonia
+Σ' αγαπώ|Greek|el-GR|Greece,Cyprus
+Jag älskar dig|Swedish|sv-SE|Sweden
+Jeg elsker deg|Norwegian|nb-NO|Norway
+Jeg elsker dig|Danish|da-DK|Denmark,Greenland
+Minä rakastan sinua|Finnish|fi-FI|Finland
+Ég elska þig|Icelandic|is-IS|Iceland
+Ma armastan sind|Estonian|et-EE|Estonia
+Es tevi mīlu|Latvian|lv-LV|Latvia
+Aš tave myliu|Lithuanian|lt-LT|Lithuania
+მიყვარხარ|Georgian|ka-GE|Georgia
+Ես քեզ սիրում եմ|Armenian|hy-AM|Armenia
+أحبك|Arabic|ar-SA|Saudi Arabia,Egypt,Iraq,Syria,Jordan,Lebanon,Palestine,Yemen,Oman,Qatar,Kuwait,United Arab Emirates,Libya,Tunisia,Algeria,Morocco,W. Sahara,Sudan,Mauritania
+دوستت دارم|Persian|fa-IR|Iran
+אני אוהב אותך|Hebrew|he-IL|Israel
+زه له تا سره مینه لرم|Pashto|ps-AF|Afghanistan
+میں تم سے پیار کرتا ہوں|Urdu|ur-PK|Pakistan
+मैं तुमसे प्यार करता हूँ|Hindi|hi-IN|India
+আমি তোমায় ভালোবাসি|Bengali|bn-BD|Bangladesh
+म तिमीलाई माया गर्छु|Nepali|ne-NP|Nepal
+ང་ཁྱེད་རང་ལ་དགའ་པོ་ཡོད|Dzongkha|dz-BT|Bhutan
+මම ඔයාට ආදරෙයි|Sinhala|si-LK|Sri Lanka
+我爱你|Chinese|zh-CN|China
+我愛你|Chinese|zh-TW|Taiwan
+愛してる|Japanese|ja-JP|Japan
+사랑해|Korean|ko-KR|South Korea,North Korea
+Би чамд хайртай|Mongolian|mn-MN|Mongolia
+Tôi yêu bạn|Vietnamese|vi-VN|Vietnam
+ฉันรักคุณ|Thai|th-TH|Thailand
+ຂ້ອຍຮັກເຈົ້າ|Lao|lo-LA|Laos
+ខ្ញុំស្រឡាញ់អ្នក|Khmer|km-KH|Cambodia
+မင်းကိုချစ်တယ်|Burmese|my-MM|Myanmar
+Aku cinta kamu|Indonesian|id-ID|Indonesia
+Saya cinta padamu|Malay|ms-MY|Malaysia,Brunei
+Mahal kita|Filipino|fil-PH|Philippines
+Nakupenda|Swahili|sw-KE|Kenya,Tanzania
+እወድሃለሁ|Amharic|am-ET|Ethiopia
+Waan ku jeclahay|Somali|so-SO|Somalia,Somaliland
+Tiako ianao|Malagasy|mg-MG|Madagascar
+Ek het jou lief|Afrikaans|af-ZA|South Africa
+Ndagukunda|Kinyarwanda|rw-RW|Rwanda,Burundi
+Kea u rata|Sesotho|st-LS|Lesotho
+Ngiyakutsandza|Swazi|ss-SZ|eSwatini
+ኣፍቅረካ|Tigrinya|ti-ER|Eritrea`
+        .split('\n').map((l) => { const [text, lang, code, c] = l.split('|'); return { text, lang, code, countries: c.split(',') }; });
+
+      let countries = [];
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')
+        .then((r) => r.json())
+        .then((j) => { countries = topojson.feature(j, j.objects.countries).features; })
+        .catch(() => {});
+
+      const polysOf = (f) => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+      const wrap = (d) => ((d + 540) % 360) - 180;
+
+      // Country under the point, or the nearest coast when the tap is on water
+      function findCountry(lon, lat) {
+        let near = null, best = Infinity;
+        for (const f of countries) {
+          for (const poly of polysOf(f)) {
+            let inside = false;
+            for (const ring of poly) {
+              for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                const x1 = wrap(ring[i][0] - lon), y1 = ring[i][1];
+                const x2 = wrap(ring[j][0] - lon), y2 = ring[j][1];
+                if (Math.abs(x1 - x2) < 180 && (y1 > lat) !== (y2 > lat) &&
+                    x1 + (x2 - x1) * (lat - y1) / (y2 - y1) > 0) inside = !inside;
+                const d = Math.hypot(x1 * Math.cos(lat * Math.PI / 180), y1 - lat);
+                if (d < best) { best = d; near = f; }
+              }
+            }
+            if (inside) return f;
+          }
+        }
+        return near;
+      }
+
+      const person = document.getElementById('person');
+      const raycaster = new THREE.Raycaster();
+      const anchor = new THREE.Vector3();
+      let talking = false;
+      let talkTimer = 0;
+      let downX = 0, downY = 0;
+
+      function hidePerson() {
+        talking = false;
+        clearTimeout(talkTimer);
+        person.style.display = 'none';
+        person.classList.remove('show');
+        if (window.speechSynthesis) speechSynthesis.cancel();
+      }
+
+      function placePerson() {
+        if (!talking) return;
+        const v = globeGroup.localToWorld(anchor.clone()).project(camera);
+        const x = (v.x + 1) / 2 * win.clientWidth;
+        const y = (1 - v.y) / 2 * win.clientHeight;
+        // keep the figure and bubble fully on screen
+        const cx = Math.max(112, Math.min(win.clientWidth - 112, x));
+        const cy = Math.max(200, Math.min(win.clientHeight - 30, y));
+        person.style.left = cx + 'px';
+        person.style.top = cy + 'px';
+      }
+
+      canvas.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+      canvas.addEventListener('pointerup', (e) => {
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 8 || !globeGroup.visible || !countries.length) return;
+        const box = canvas.getBoundingClientRect();
+        raycaster.setFromCamera({
+          x: (e.clientX - box.left) / box.width * 2 - 1,
+          y: 1 - (e.clientY - box.top) / box.height * 2
+        }, camera);
+        const hit = raycaster.intersectObject(innerSphere)[0];
+        if (!hit) { hidePerson(); return; }
+        const p = globeGroup.worldToLocal(hit.point.clone());
+        const lat = Math.asin(p.y / p.length()) * 180 / Math.PI;
+        const lon = ((Math.atan2(p.z, -p.x) * 180 / Math.PI + 360) % 360) - 180;
+        const country = findCountry(lon, lat);
+        const name = country.properties.name;
+        const item = LOCAL.find((l) => l.countries.includes(name)) || LOCAL[0];
+
+        hidePerson();
+        anchor.copy(p);
+        talking = true;
+        dragVelX = dragVelY = 0;
+        person.querySelector('b').textContent = item.text;
+        person.querySelector('small').textContent = name + ' · ' + item.lang;
+        person.style.display = 'block';
+        void person.offsetWidth;
+        person.classList.add('show');
+        placePerson();
+
+        // Speak only if the device has a voice for this language
+        if (window.speechSynthesis) {
+          const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(item.code.split('-')[0]));
+          if (voice) {
+            const u = new SpeechSynthesisUtterance(item.text);
+            u.voice = voice;
+            u.lang = voice.lang;
+            speechSynthesis.speak(u);
+          }
+        }
+        talkTimer = setTimeout(hidePerson, 4500);
+      });
+
+      const codeEl = document.getElementById('code');
+      let typed = -1;
+      function typeCode(t) {
+        const n = Math.max(1, Math.round(clamp01(t / 8) * LOCAL.length));
+        if (n === typed) return;
+        typed = n;
+        codeEl.textContent = LOCAL.slice(Math.max(0, n - 8), n)
+          .map((l) => `{ "lang": "${l.lang}", "text": "${l.text}" },`).join('\n');
+      }
 
       // Wait briefly for Google Fonts so canvas typography looks razor-sharp
       async function boot() {
